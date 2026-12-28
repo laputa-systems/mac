@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M0.1-006",
+  "outcome": "pass_emulated",
+  "backend": "tcg",
+  "machine": "darwin",
+  "host": {
+    "hostname": "m1-max",
+    "system": "Darwin",
+    "machine": "arm64",
+    "uname": "Darwin m1-max 27.2.0 Darwin Kernel Version 27.2.0: Thu Oct 15 00:02:46 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6000 arm64"
+  },
+  "artifacts": {
+    "qemu_sha256": "87bccb95ef9218e4ba0a10bff8df6a72deb166b866b3b5e35b55518567a904e5",
+    "bootkc_sha256": "e14412f86259ce645b60161ae1a35ec0b8dc96fb4de46cde08c36421baf9496f",
+    "dtree_sha256": "761171bf59686a3c38441a247fcd9bda43c930bcde1d4c93af8a36e8ec4f22a9",
+    "log_sha256": "a2450a3fa2909eb48e3dc865889bc33b45ac9420d6aecb811d7f627e8f84441b"
+  },
+  "started_utc": "2026-12-28T22:24:51Z",
+  "duration_s": 49.098,
+  "notes": "negative control: corrupted FDT magic must not produce kernel banner"
+}

@@ -113,6 +113,7 @@ pass. Lane C should upstream the patch where possible.
 
 `.github/workflows/m0-qualification.yml` runs the replay harness
 and syntax checks on `ubuntu-24.04` and `ubuntu-24.04-arm`
-hosted runners. First run result is recorded in the commit/PR
-evidence; hosted ARM64 availability is proven by that run, not
-assumed.
+hosted runners. Both legs pass on push (`replay (ubuntu-24.04)`
+and `replay (ubuntu-24.04-arm)` success), proving the hosted
+ARM64 lane. M0.1 gates replicate identically on m1-max (TCG;
+receipts under `qualification/emulated/receipts/m1-max/`).
