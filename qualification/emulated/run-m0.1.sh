@@ -122,7 +122,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
         -o "$BUILD/trampoline.bin" || die "trampoline link failed"
     # shellcheck disable=SC2086
     "$CC" -target arm64-apple-macosx $common \
-        -nostdlib -Wl,-e,_start -Wl,-static -Wl,-segaddr,__TEXT,0x200000 \
+        -nostdlib -Wl,-e,_start -Wl,-static -Wl,-pagezero_size,0x100000 -Wl,-segaddr,__TEXT,0x200000 \
         "$TRAMP_SRC/init.S" \
         -o "$BUILD/init.macho" || die "init link failed"
     cp "$BUILD/init.macho" "$BUILD/init.linked"
