@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "M0-MESA-001",
-  "outcome": "failed",
+  "outcome": "pass_build",
   "backend": "host-build",
   "machine": "darwin",
   "host": {
@@ -14,9 +14,9 @@
     "qemu_sha256": null,
     "bootkc_sha256": null,
     "dtree_sha256": null,
-    "log_sha256": "2c9b5b7bb79111ce65a872f7ff88f7ee85648a9922e14cb0fb1f4020b3644afc"
+    "log_sha256": "4afea2feb1ea1c82d0f36f28d7ba50030f9aff2363ea8fb57f8ce180db482425"
   },
-  "started_utc": "2026-12-28T20:14:24Z",
-  "duration_s": 17.063,
-  "notes": "meson configure or shim build failed on this host (musl/glibc portability suspected); see log"
+  "started_utc": "2026-12-28T21:07:53Z",
+  "duration_s": 6.543,
+  "notes": "drm-shim library built; asahi-aurora-kick-0x3 shim test passed"
 }

@@ -26,8 +26,7 @@ if [ ! -d "$MESA_DIR/src/aurora" ]; then
     NOTE="mesa tree missing at $MESA_DIR (extract pinned mesa-aurora 6e98bc6c8765 tarball there first)"
     OUTCOME=blocked
 elif "$PY" -c "import mako, packaging" >>"$LOG" 2>&1 \
-    && CFLAGS="-D_GNU_SOURCE -D_LARGEFILE64_SOURCE" CXXFLAGS="-D_GNU_SOURCE -D_LARGEFILE64_SOURCE" \
-        PYTHON="$PY" "$MESON" setup "$BUILD_DIR" "$MESA_DIR" \
+    && PYTHON="$PY" "$MESON" setup "$BUILD_DIR" "$MESA_DIR" \
         -Dgallium-drivers=asahi -Dtools=drm-shim -Dbuild-tests=true \
         -Dplatforms= -Dvulkan-drivers= -Dgbm=disabled -Degl=disabled -Dglx=disabled \
         >>"$LOG" 2>&1 \
@@ -42,7 +41,7 @@ elif "$PY" -c "import mako, packaging" >>"$LOG" 2>&1 \
     fi
 else
     OUTCOME=failed
-    NOTE="meson configure or shim build failed on this host (musl/glibc portability suspected); see log"
+    NOTE="meson configure or shim build failed on this host; on musl apply patches/mesa-drm-shim-musl.patch to the mesa tree first; see log"
 fi
 
 M0_RECEIPT_STARTED_EPOCH=$M0_CASE_STARTED "$PY" "$HERE/tools/receipt.py" \
