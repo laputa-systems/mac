@@ -10,12 +10,11 @@ OUT=${OUT:-"$ROOT/.work/tmp/m2-bsp/kernel"}
 FULL_KERNEL=${BSP_FULL_KERNEL:-0}
 KERNEL_RUST=${BSP_KERNEL_RUST:-0}
 
-COMMIT=$("$PY" "$ROOT/bsp/lock_entry.py" kernel commit)
-EXPECTED=$("$PY" "$ROOT/bsp/lock_entry.py" kernel source_sha256)
-ARCHIVE_URL=$("$PY" "$ROOT/bsp/lock_entry.py" kernel archive_url)
-DIST_NAME=$("$PY" "$ROOT/bsp/lock_entry.py" kernel-dist name)
-DIST_COMMIT=$("$PY" "$ROOT/bsp/lock_entry.py" kernel-dist commit)
-DIST_EXPECTED=$("$PY" "$ROOT/bsp/lock_entry.py" kernel-dist source_sha256)
+COMMIT=$("$PY" "$ROOT/bsp/lock_entry.py" kernel-aurora commit)
+EXPECTED=$("$PY" "$ROOT/bsp/lock_entry.py" kernel-aurora source_sha256)
+ARCHIVE_URL=$("$PY" "$ROOT/bsp/lock_entry.py" kernel-aurora source_url)
+DIST_URL=$("$PY" "$ROOT/bsp/lock_entry.py" kernel-aurora "artifact:0:url")
+DIST_EXPECTED=$("$PY" "$ROOT/bsp/lock_entry.py" kernel-aurora "artifact:0:sha256")
 TARBALL="$ARTIFACTS/kernel.tar.gz"
 DIST_TARBALL="$ARTIFACTS/kernel-dist.tar.xz"
 SRCDIR="$SRC_ROOT/linux-$COMMIT"
@@ -24,17 +23,15 @@ mkdir -p "$ARTIFACTS" "$SRC_ROOT" "$OUT"
 if [ ! -f "$TARBALL" ]; then
     curl -fsSL "$ARCHIVE_URL" -o "$TARBALL"
 fi
-ACTUAL=$(sha256sum "$TARBALL" | cut -d' ' -f1)
+ACTUAL=$("$PY" "$ROOT/bsp/sha256.py" "$TARBALL")
 if [ "$ACTUAL" != "$EXPECTED" ]; then
     echo "kernel tarball sha256 mismatch: $ACTUAL != $EXPECTED" >&2
     exit 1
 fi
 if [ ! -f "$DIST_TARBALL" ]; then
-    echo "missing kernel-dist payload tarball: $DIST_TARBALL" >&2
-    echo "fetch $DIST_NAME at commit $DIST_COMMIT (see sources.lock) into $ARTIFACTS" >&2
-    exit 1
+    curl -fsSL "$DIST_URL" -o "$DIST_TARBALL"
 fi
-DIST_ACTUAL=$(sha256sum "$DIST_TARBALL" | cut -d' ' -f1)
+DIST_ACTUAL=$("$PY" "$ROOT/bsp/sha256.py" "$DIST_TARBALL")
 if [ "$DIST_ACTUAL" != "$DIST_EXPECTED" ]; then
     echo "kernel-dist tarball sha256 mismatch: $DIST_ACTUAL != $DIST_EXPECTED" >&2
     exit 1

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "M2-BSP-002",
+  "outcome": "pass_build",
+  "backend": "native-build",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "1c5311d4b95d10adbfed8845721a7d11d24b59c81d2237c9befdb95df7080419",
+    "uboot_bin_sha256": "586b94c196c18b92eda1a65403d7ca7fe25fb9f76b7c2d4d2f071572f240a25d",
+    "uboot_dtb_sha256": "1f60843880303d1cfa6555bf75fe0ba1cabed00800d1fb5b3531b5ddeda4f9b4"
+  },
+  "started_utc": "2026-12-28T22:53:21Z",
+  "duration_s": 58.033,
+  "notes": "u-boot apple_m1 (j274) clang-wrapper cross build; mkeficapsule tool disabled (no host gnutls)"
+}

@@ -68,7 +68,7 @@
       "label": "u-boot-apple_m1",
       "path": ".work/src/bsp/u-boot-e4210140203277a7bed9546da5e958fd53d15e81/u-boot.bin",
       "present": true,
-      "sha256": "bf2b48cfc960408989000a49779ab69ddae338894f9166052d47f3173ee7e84b",
+      "sha256": "586b94c196c18b92eda1a65403d7ca7fe25fb9f76b7c2d4d2f071572f240a25d",
       "size_bytes": 921048
     },
     {
@@ -80,8 +80,10 @@
     },
     {
       "label": "kernel-image",
-      "path": "/home/josh/repos/laputa-systems/mac/.work/src/bsp/linux-19fb5b8d384197fb79d5b9ac36ca65694627e953/arch/arm64/boot/Image",
-      "present": false
+      "path": ".work/src/bsp/linux-19fb5b8d384197fb79d5b9ac36ca65694627e953/arch/arm64/boot/Image",
+      "present": true,
+      "sha256": "0eb2327c1f92cbdb86083e0302a24d816956200fa8d755a54fd6374505340c33",
+      "size_bytes": 31410688
     }
   ],
   "catalog": {

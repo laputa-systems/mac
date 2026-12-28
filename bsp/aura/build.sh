@@ -10,7 +10,7 @@ OUT=${OUT:-"$ROOT/.work/tmp/m2-bsp/aura"}
 
 COMMIT=$("$PY" "$ROOT/bsp/lock_entry.py" aura commit)
 EXPECTED=$("$PY" "$ROOT/bsp/lock_entry.py" aura source_sha256)
-ARCHIVE_URL=$("$PY" "$ROOT/bsp/lock_entry.py" aura archive_url)
+ARCHIVE_URL=$("$PY" "$ROOT/bsp/lock_entry.py" aura source_url)
 TARBALL="$ARTIFACTS/aura.tar.gz"
 SRCDIR="$SRC_ROOT/aura-$COMMIT"
 
@@ -18,7 +18,7 @@ mkdir -p "$ARTIFACTS" "$SRC_ROOT" "$OUT"
 if [ ! -f "$TARBALL" ]; then
     curl -fsSL "$ARCHIVE_URL" -o "$TARBALL"
 fi
-ACTUAL=$(sha256sum "$TARBALL" | cut -d' ' -f1)
+ACTUAL=$("$PY" "$ROOT/bsp/sha256.py" "$TARBALL")
 if [ "$ACTUAL" != "$EXPECTED" ]; then
     echo "aura tarball sha256 mismatch: $ACTUAL != $EXPECTED" >&2
     exit 1

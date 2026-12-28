@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "M2-BSP-004",
+  "outcome": "pass_build",
+  "backend": "native-build",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": null,
+    "kernel_image_sha256": "0eb2327c1f92cbdb86083e0302a24d816956200fa8d755a54fd6374505340c33"
+  },
+  "started_utc": "2026-12-28T22:53:21Z",
+  "duration_s": 86.646,
+  "notes": "aurora kernel Image source-built (see kernel build log for CONFIG_RUST deviation)"
+}

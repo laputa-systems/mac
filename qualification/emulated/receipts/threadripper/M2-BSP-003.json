@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "M2-BSP-003",
+  "outcome": "pass_build",
+  "backend": "native-build",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "4daf89eb655266ee5baab7344c9adeea6bcbad812a079d60e97050c3f4305cda",
+    "dtb_j274_sha256": "d1d6bf5a3b1a79d505ecee4569cae94ec1930cce55aaa921a71620e43d8682c1",
+    "dtb_j313_sha256": "687cf8c356dc2b801e7d8614c87d56c742e6464429b47178f89e828fe5025738"
+  },
+  "started_utc": "2026-12-28T22:53:21Z",
+  "duration_s": 86.603,
+  "notes": "aurora kernel DTBs built from locked source with payload config; t8103-j274.dtb byte-identical to payload"
+}

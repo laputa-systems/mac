@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M2-INST-003",
+  "outcome": "pass_build",
+  "backend": "fixture-gpt",
+  "machine": "darwin",
+  "host": {
+    "hostname": "m1-max",
+    "system": "Darwin",
+    "machine": "arm64",
+    "uname": "Darwin m1-max 27.2.0 Darwin Kernel Version 27.2.0: Thu Oct 15 00:02:46 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6000 arm64"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "4b52ac70981c2cc95d2f037195640ad24d94f20c2b129539e1457bb82e24cf5a"
+  },
+  "started_utc": "2026-12-28T22:49:17Z",
+  "duration_s": 1.483,
+  "notes": "fixture GPT installer contract passed on host"
+}

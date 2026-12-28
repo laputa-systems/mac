@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "M2-BSP-001",
+  "outcome": "pass_build",
+  "backend": "native-build",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "64911f4c19dcb44ba11e1a4f04be0c81cc7842e24d15021d0d424e18e73f0407",
+    "aura_stage1_macho_sha256": "5cbcaf4bbae9936ff6c273e8fd214eaa8e47fcd6d0cf852ebb76360df76fb7ee",
+    "aura_stage2_macho_sha256": "4dbdc40920fd9bb154fda20f516f752905f677650020e46654d72bfc002ae33c",
+    "aura_dev_macho_sha256": "c5c0eb094b21b69effe0f363a683fd29650e5644ed31b950db024609c5628076"
+  },
+  "started_utc": "2026-12-28T22:53:21Z",
+  "duration_s": 30.075,
+  "notes": "aura dev/stage1/stage2 clang cross builds from locked source"
+}

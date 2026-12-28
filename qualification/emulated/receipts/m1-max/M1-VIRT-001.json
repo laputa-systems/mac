@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "M1-VIRT-001",
+  "outcome": "pass_build",
+  "backend": "pm-plan",
+  "machine": "darwin",
+  "host": {
+    "hostname": "m1-max",
+    "system": "Darwin",
+    "machine": "arm64",
+    "uname": "Darwin m1-max 27.2.0 Darwin Kernel Version 27.2.0: Thu Oct 15 00:02:46 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6000 arm64"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "4dd22015d206e6376a9206684bbd233d63aca6401158ac2e2aca7bd6fab0ebb3",
+    "plan_sha256": "67878a95e44f56d5eca21d8078f7c2439a56470c3961d54262cf9949412d7e82"
+  },
+  "started_utc": "2026-12-28T22:49:06Z",
+  "duration_s": 2.158,
+  "notes": "canonical laputa 3be047b247773c65f5ac641b8892c2200ba1fe44 aarch64 plan resolved for maintained; plan only, no guest boot claimed"
+}

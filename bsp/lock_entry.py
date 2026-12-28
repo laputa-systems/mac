@@ -13,7 +13,12 @@ def main():
         lock = json.load(f)
     for entry in lock["entries"]:
         if entry["name"] == name:
-            value = entry.get(field, "")
+            if field.startswith("artifact:"):
+                parts = field.split(":", 3)
+                index = int(parts[1])
+                value = entry.get("artifacts", [])[index].get(parts[2], "")
+            else:
+                value = entry.get(field, "")
             print(value)
             return 0
     print(f"no lock entry named {name}", file=sys.stderr)

@@ -9,9 +9,9 @@ ARTIFACTS=${ARTIFACTS:-"$ROOT/.work/tmp/artifacts"}
 OUT=${OUT:-"$ROOT/.work/tmp/m2-bsp/u-boot"}
 XCHAIN=${XCHAIN:-"$ROOT/.work/tmp/m2-bsp/xchain"}
 
-COMMIT=$("$PY" "$ROOT/bsp/lock_entry.py" uboot commit)
-EXPECTED=$("$PY" "$ROOT/bsp/lock_entry.py" uboot source_sha256)
-ARCHIVE_URL=$("$PY" "$ROOT/bsp/lock_entry.py" uboot archive_url)
+COMMIT=$("$PY" "$ROOT/bsp/lock_entry.py" uboot-aurora commit)
+EXPECTED=$("$PY" "$ROOT/bsp/lock_entry.py" uboot-aurora source_sha256)
+ARCHIVE_URL=$("$PY" "$ROOT/bsp/lock_entry.py" uboot-aurora source_url)
 TARBALL="$ARTIFACTS/uboot.tar.gz"
 SRCDIR="$SRC_ROOT/u-boot-$COMMIT"
 
@@ -19,7 +19,7 @@ mkdir -p "$ARTIFACTS" "$SRC_ROOT" "$OUT" "$XCHAIN"
 if [ ! -f "$TARBALL" ]; then
     curl -fsSL "$ARCHIVE_URL" -o "$TARBALL"
 fi
-ACTUAL=$(sha256sum "$TARBALL" | cut -d' ' -f1)
+ACTUAL=$("$PY" "$ROOT/bsp/sha256.py" "$TARBALL")
 if [ "$ACTUAL" != "$EXPECTED" ]; then
     echo "u-boot tarball sha256 mismatch: $ACTUAL != $EXPECTED" >&2
     exit 1
@@ -32,11 +32,31 @@ printf '#!/bin/sh\nexec clang --target=aarch64-linux-gnu "$@"\n' > "$XCHAIN/aarc
 printf '#!/bin/sh\nexec clang --target=aarch64-linux-gnu "$@"\n' > "$XCHAIN/aarch64-linux-gnu-cc"
 printf '#!/bin/sh\nexec clang --target=aarch64-linux-gnu -c "$@"\n' > "$XCHAIN/aarch64-linux-gnu-as"
 chmod +x "$XCHAIN/aarch64-linux-gnu-gcc" "$XCHAIN/aarch64-linux-gnu-cc" "$XCHAIN/aarch64-linux-gnu-as"
-for tool in ld ar objcopy objdump nm ranlib strip readelf; do
-    if [ -e "/usr/bin/llvm-$tool" ]; then
-        ln -sf "/usr/bin/llvm-$tool" "$XCHAIN/aarch64-linux-gnu-$tool"
+find_llvm_tool() {
+    if command -v "llvm-$1" >/dev/null 2>&1; then
+        command -v "llvm-$1"
+    elif [ -e "/usr/bin/llvm-$1" ]; then
+        echo "/usr/bin/llvm-$1"
+    elif [ -e "/opt/homebrew/opt/llvm/bin/llvm-$1" ]; then
+        echo "/opt/homebrew/opt/llvm/bin/llvm-$1"
+    elif [ -e "/usr/local/opt/llvm/bin/llvm-$1" ]; then
+        echo "/usr/local/opt/llvm/bin/llvm-$1"
+    else
+        return 1
+    fi
+}
+for tool in ar objcopy objdump nm ranlib strip readelf; do
+    if found=$(find_llvm_tool "$tool"); then
+        ln -sf "$found" "$XCHAIN/aarch64-linux-gnu-$tool"
     fi
 done
+if found=$(find_llvm_tool ld); then
+    ln -sf "$found" "$XCHAIN/aarch64-linux-gnu-ld"
+elif command -v ld.lld >/dev/null 2>&1; then
+    ln -sf "$(command -v ld.lld)" "$XCHAIN/aarch64-linux-gnu-ld"
+elif [ -e /usr/bin/ld.lld ]; then
+    ln -sf /usr/bin/ld.lld "$XCHAIN/aarch64-linux-gnu-ld"
+fi
 
 make -C "$SRCDIR" distclean >/dev/null 2>&1 || true
 PATH="$XCHAIN:$PATH" make -C "$SRCDIR" CROSS_COMPILE=aarch64-linux-gnu- apple_m1_defconfig
