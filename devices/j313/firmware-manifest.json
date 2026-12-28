@@ -1,0 +1,114 @@
+{
+  "board": "j313",
+  "bsp_artifacts": [
+    {
+      "label": "aura-dev-aura.macho",
+      "path": ".work/tmp/m1/aura-out/dev/aura.macho",
+      "present": true,
+      "sha256": "c5c0eb094b21b69effe0f363a683fd29650e5644ed31b950db024609c5628076",
+      "size_bytes": 1376256
+    },
+    {
+      "label": "aura-dev-aura.bin",
+      "path": ".work/tmp/m1/aura-out/dev/aura.bin",
+      "present": true,
+      "sha256": "b0fd555a59714dd8342cff89ca212811c2c0296c99b4b367e4e06d36c1f59de7",
+      "size_bytes": 4145152
+    },
+    {
+      "label": "aura-dev-aura-boot.macho",
+      "path": ".work/tmp/m1/aura-out/dev/aura-boot.macho",
+      "present": true,
+      "sha256": "6b8405d39deddbcd119d48214f65ddcef38d89689ea0ca3cee4b4f4e52bf6a3c",
+      "size_bytes": 4259840
+    },
+    {
+      "label": "aura-stage1-aura.macho",
+      "path": ".work/tmp/m1/aura-out/stage1/aura.macho",
+      "present": true,
+      "sha256": "5cbcaf4bbae9936ff6c273e8fd214eaa8e47fcd6d0cf852ebb76360df76fb7ee",
+      "size_bytes": 786432
+    },
+    {
+      "label": "aura-stage1-aura.bin",
+      "path": ".work/tmp/m1/aura-out/stage1/aura.bin",
+      "present": true,
+      "sha256": "ee5ed6315adcf6e0356961058733f7a3c5b6b9ae742c678e5e2a4f06c2fa57ec",
+      "size_bytes": 819200
+    },
+    {
+      "label": "aura-stage1-aura-boot.macho",
+      "path": ".work/tmp/m1/aura-out/stage1/aura-boot.macho",
+      "present": true,
+      "sha256": "60d527b943d16da03743c61ec063119316ef93adeb11f13cdd3447b84ec2ada6",
+      "size_bytes": 933888
+    },
+    {
+      "label": "aura-stage2-aura.macho",
+      "path": ".work/tmp/m1/aura-out/stage2/aura.macho",
+      "present": true,
+      "sha256": "4dbdc40920fd9bb154fda20f516f752905f677650020e46654d72bfc002ae33c",
+      "size_bytes": 1376256
+    },
+    {
+      "label": "aura-stage2-aura.bin",
+      "path": ".work/tmp/m1/aura-out/stage2/aura.bin",
+      "present": true,
+      "sha256": "f6bf8f6a04dbc12ffef2c08c5fba1ce902f6ba2f2bc6b20c74839716374345b2",
+      "size_bytes": 4161536
+    },
+    {
+      "label": "aura-stage2-aura-boot.macho",
+      "path": ".work/tmp/m1/aura-out/stage2/aura-boot.macho",
+      "present": true,
+      "sha256": "386beaafe11f2dc1bdda2dd54eb36d250fde700bad3ae66f0ab1daf3af7c3be8",
+      "size_bytes": 4276224
+    },
+    {
+      "label": "u-boot-apple_m1",
+      "path": ".work/src/bsp/u-boot-e4210140203277a7bed9546da5e958fd53d15e81/u-boot.bin",
+      "present": true,
+      "sha256": "bf2b48cfc960408989000a49779ab69ddae338894f9166052d47f3173ee7e84b",
+      "size_bytes": 921048
+    },
+    {
+      "label": "kernel-t8103-j313-dtb",
+      "path": ".work/src/bsp/linux-19fb5b8d384197fb79d5b9ac36ca65694627e953/arch/arm64/boot/dts/apple/t8103-j313.dtb",
+      "present": true,
+      "sha256": "687cf8c356dc2b801e7d8614c87d56c742e6464429b47178f89e828fe5025738",
+      "size_bytes": 101354
+    },
+    {
+      "label": "kernel-image",
+      "path": "/home/josh/repos/laputa-systems/mac/.work/src/bsp/linux-19fb5b8d384197fb79d5b9ac36ca65694627e953/arch/arm64/boot/Image",
+      "present": false
+    }
+  ],
+  "catalog": {
+    "catalog_sha256": "8b9aafe45a516a92ff1375b8fac9dd6e686d2da5ee0202a648cc05ef9c5aa8c5",
+    "channel": "testing",
+    "commit": "85294849462e9522a7dc111ab17acd54426422e5",
+    "issued_at": "2026-12-27T07:29:17Z",
+    "profile": "arch-gnome",
+    "repository": "aurora-silicon/aurora-distributions",
+    "sequence": 1798356557,
+    "signature_sha256": "1bf627775f6d0e3ff836ef86cd3e8431dc0075546f3b9e8f2609dc86e647a1db",
+    "signature_verified": true
+  },
+  "device_identifier": "apple,j313",
+  "device_tree": "t8103-j313",
+  "model": {
+    "asahi_installer_tag": "v0.9.2",
+    "metadata_digest": "sha256:6b450200ad8f5a7ffe5bab0b5bbed3cd2eeee69e2d63d7bc190ac1c66ef16945",
+    "payload_artifact": {
+      "downloaded": false,
+      "file_name": "arch-gnome-build-52066564117.zip",
+      "size_bytes": 4833538570,
+      "source_url": "https://github.com/aurora-silicon/alarm-aurora/releases/download/payload-arch-gnome-52066564117/arch-gnome-build-52066564117.zip"
+    },
+    "payload_digest": "sha256:18d476c5585589fa2261ffa631ed03624bda57b23772cf2ebd0b672422e02340",
+    "status": "enabled"
+  },
+  "notes": "Catalog payloads are referenced by digest and not mirrored; Apple firmware blobs are fetched by the installer at install time.",
+  "schema": 1
+}

@@ -77,6 +77,10 @@ receipt = {
     "duration_s": round(time.time() - started, 3),
     "notes": args.get("notes", ""),
 }
+for key, value in args.items():
+    if key.startswith("art:"):
+        receipt["artifacts"][key[4:] + "_sha256"] = sha256(value)
+
 out = args.get("out", "")
 data = json.dumps(receipt, indent=2) + "\n"
 if out:
