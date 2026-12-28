@@ -12,11 +12,14 @@
   },
   "artifacts": {
     "qemu_sha256": "d95566cb3a686e8e34d5b035c2c76e9946413b56cc5fdf84aea5bcdfeb998cc2",
-    "bootkc_sha256": "b875153d4365e4d0bc19b0a2b0631363e08a244f3c6fc07df8142adc5cdaed8d",
-    "dtree_sha256": "761171bf59686a3c38441a247fcd9bda43c930bcde1d4c93af8a36e8ec4f22a9",
-    "log_sha256": "d12c6d1faa4d554a068ea8195e9d23f6ea441150b4373af9747974e297d8cc73"
+    "bootkc_sha256": "3ca692151e13267b8679074c53ef02f81b16627fae0bb9888e0f2969ad351b8d",
+    "dtree_sha256": "c5a38d579f200efd8bc839664f4e2644bb72be539e12a602a16dd261bca70d90",
+    "log_sha256": "c1ea7a2d8949216a86202738852eacdd4669f138999adbdae42abd39804a1a02",
+    "image_sha256": "2c594f8178a1ad9ca4b30b94fe5ec306170229e24782dfbd9794bbc6d42f1551",
+    "board_sha256": "d1d6bf5a3b1a79d505ecee4569cae94ec1930cce55aaa921a71620e43d8682c1",
+    "initrd_sha256": "867664151072df07828b431c21f7b419d65b46e4adbc6ff3bcdb53e27ed03f60"
   },
-  "started_utc": "2026-12-28T22:07:56Z",
-  "duration_s": 49.014,
+  "started_utc": "2026-12-28T23:16:51Z",
+  "duration_s": 50.369,
   "notes": "negative control: corrupted FDT magic must not produce kernel banner"
 }

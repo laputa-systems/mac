@@ -1,3 +1,4 @@
+import hashlib
 import struct
 import sys
 
@@ -149,6 +150,24 @@ def serialize(root, memrsv, boot_cpu):
     return bytes(out)
 
 
+def select_emulated_devices(root: Node) -> None:
+    root.set_prop("model", b"qemu-sptm synthetic T8103\0")
+    root.children = [root.find(name) for name in (
+        "aliases", "cpus", "timer", "clock-ref", "soc", "chosen", "memory@800000000",
+    )]
+    aliases = root.find("aliases")
+    aliases.props = [prop for prop in aliases.props if prop[0] == "serial0"]
+    cpus = root.find("cpus")
+    cpu = cpus.find("cpu@0")
+    cpus.children = [cpu]
+    cpu.props = [prop for prop in cpu.props if prop[0] in ("compatible", "device_type", "reg")]
+    soc = root.find("soc")
+    soc.children = [soc.find("serial@235200000"), soc.find("interrupt-controller@23b100000")]
+    for device in soc.children:
+        device.children = []
+        device.props = [prop for prop in device.props if prop[0] != "power-domains"]
+
+
 def main():
     dtb_path, out_path = sys.argv[1], sys.argv[2]
     bootargs = sys.argv[3]
@@ -156,7 +175,10 @@ def main():
     initrd_size = int(sys.argv[5], 0)
     with open(dtb_path, "rb") as f:
         data = f.read()
+    if hashlib.sha256(data).hexdigest() != "d1d6bf5a3b1a79d505ecee4569cae94ec1930cce55aaa921a71620e43d8682c1":
+        raise SystemExit("expected t8103-j274.dtb from the locked Aurora 7.4.0-aurora26 payload")
     root, memrsv, boot_cpu = parse(data)
+    select_emulated_devices(root)
     chosen = root.find("/chosen")
     chosen.set_prop("bootargs", bootargs.encode() + b"\0")
     chosen.set_prop("linux,initrd-start", struct.pack(">Q", initrd_start))

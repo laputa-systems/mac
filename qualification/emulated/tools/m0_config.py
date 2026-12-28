@@ -30,6 +30,7 @@ LINUX_PROFILE = {
     "qemuport0_reg": 0x235208000,
     "qemuport0_irq": 607,
     "aic_reg": 0x23B100000,
+    "aic_compatible": "aic,1",
     "aic_len": 0x8000,
     "boot_args": "m01=1 serial=0",
 }

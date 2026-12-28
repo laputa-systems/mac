@@ -23,7 +23,8 @@ def build_cpio(init_data):
     out += entry(2, "dev", 0o40755, b"")
     out += entry(3, "dev/console", 0o20600, b"", 5, 1)
     out += entry(4, "dev/null", 0o20666, b"", 1, 3)
-    out += entry(5, "TRAILER!!!", 0, b"")
+    out += entry(5, "proc", 0o40755, b"")
+    out += entry(6, "TRAILER!!!", 0, b"")
     out += b"\0" * ((-len(out)) % 512)
     return out
 

@@ -60,6 +60,6 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
 
 Immediate next: M0 emulator feasibility and ARM64 desktop vertical slice in parallel; B/C/D/E/F begin independent ready work. No physical purchase prerequisite for M0–M2, no hardware claims until M3–M5.
 
-Status: M0 complete (docs/m0-feasibility.md); M0.1 trampoline experiment complete — kernel entry reached under qemu-sptm with zero QEMU patches, blocked at `__pi_early_map_kernel` idmap memset fetch; see docs/m0-1-trampoline.md for evidence and investment decision. Mesa drm-shim musl patch passes its kick test (M0-MESA-001 pass_build). Hosted CI lane added (.github/workflows/m0-qualification.yml).
+Status: M0 complete (docs/m0-feasibility.md). M0.1 now boots the locked Aurora Image to /init with AIC timer interrupts and a corrupt-FDT control on Threadripper and M1 Max, without QEMU changes (docs/m0-1-trampoline.md). This covers a synthetic machine only.
 
 Status update (M1/M2 first tranche, docs/m1-m2.md): M1 aarch64 plans resolve for qemu-maintained on m1-max (pass_build); tinyland-ghostty blocked on x86_64-only Play, workstation on x86_64-only Chromium. M2-B source builds pass (Aura all variants, U-Boot apple_m1, kernel DTBs byte-identical for j274, kernel Image with documented CONFIG_RUST=n deviation). M2-D installer contracts pass on GPT fixtures, both hosts.

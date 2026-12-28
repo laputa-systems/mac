@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "M0.1-001",
-  "outcome": "failed",
+  "outcome": "pass_emulated",
   "backend": "tcg",
   "machine": "darwin",
   "host": {
@@ -12,11 +12,14 @@
   },
   "artifacts": {
     "qemu_sha256": "87bccb95ef9218e4ba0a10bff8df6a72deb166b866b3b5e35b55518567a904e5",
-    "bootkc_sha256": "fb87b6af347be97b2eaa3687c99643984e0cfb2bec3d216d97b619f6fab0a488",
-    "dtree_sha256": "761171bf59686a3c38441a247fcd9bda43c930bcde1d4c93af8a36e8ec4f22a9",
-    "log_sha256": "a2450a3fa2909eb48e3dc865889bc33b45ac9420d6aecb811d7f627e8f84441b"
+    "bootkc_sha256": "ae622661adc9f771e63f0b3cde654e0d54bdfdabc845178b5d63422dba863e5c",
+    "dtree_sha256": "c5a38d579f200efd8bc839664f4e2644bb72be539e12a602a16dd261bca70d90",
+    "log_sha256": "2d57d18642e3827641a3a45ce2128089c403b03a32e467d330cfc17b1df0b37c",
+    "image_sha256": "2c594f8178a1ad9ca4b30b94fe5ec306170229e24782dfbd9794bbc6d42f1551",
+    "board_sha256": "d1d6bf5a3b1a79d505ecee4569cae94ec1930cce55aaa921a71620e43d8682c1",
+    "initrd_sha256": "60b79f1ac92c0948d939f77c0d38546b1aabeae90aed5a05c3bad643b04a99ce"
   },
-  "started_utc": "2026-12-28T22:17:47Z",
-  "duration_s": 424.336,
-  "notes": "trampoline copied unmodified Aurora Image+edited FDT+minimal initramfs and jumped to native kernel entry; Linux banner observed"
+  "started_utc": "2026-12-28T23:17:00Z",
+  "duration_s": 6.628,
+  "notes": "requires trampoline jump and Linux version banner"
 }

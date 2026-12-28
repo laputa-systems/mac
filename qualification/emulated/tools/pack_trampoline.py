@@ -1,5 +1,8 @@
+import hashlib
 import struct
 import sys
+
+from m0_config import get_config, load_phys
 
 TRAMP_MAGIC = 0x4D302E315452414D
 DESC_SIZE = 88
@@ -22,6 +25,20 @@ if __name__ == "__main__":
         dtb = f.read()
     with open(initrd_path, "rb") as f:
         initrd = f.read()
+
+    if hashlib.sha256(image).hexdigest() != "2c594f8178a1ad9ca4b30b94fe5ec306170229e24782dfbd9794bbc6d42f1551":
+        raise SystemExit("expected Image from the locked Aurora 7.4.0-aurora26 payload")
+    cfg = get_config("linux")
+    text_offset, image_size = struct.unpack_from("<QQ", image, 8)
+    if (kern_phys - text_offset) % (2 << 20) or fdt_phys % 8 or len(dtb) > 2 << 20:
+        raise SystemExit("invalid arm64 Image or FDT placement")
+    # Linux maps the entire MAX_FDT_SIZE window as data before the first memset.
+    if not (cfg["dram_base"] <= kern_phys
+            and kern_phys + max(len(image), image_size) <= load_phys(cfg)
+            and load_phys(cfg) + cfg["macho_vmsize"] + 0x200000 <= fdt_phys
+            and fdt_phys + (2 << 20) <= initrd_phys
+            and initrd_phys + len(initrd) <= cfg["dram_base"] + cfg["dram_size"]):
+        raise SystemExit("Image, trampoline, FDT or initramfs overlaps or exceeds guest RAM")
 
     image_off = align(DESC_SIZE)
     dtb_off = image_off + align(len(image))
