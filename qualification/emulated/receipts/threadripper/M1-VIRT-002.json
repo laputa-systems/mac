@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "M1-VIRT-002",
+  "outcome": "failed",
+  "backend": "pm-plan",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "04a9e753d41b28c90642b9aaf05ba578027b9a5e9df8b80a81fe60d5d21b33d8",
+    "plan_sha256": null
+  },
+  "started_utc": "2026-12-28T22:42:37Z",
+  "duration_s": 1.458,
+  "notes": "canonical laputa 3fcf902e8bb5388e13692279a84b96e82e3eafee aarch64 plan failed for tinyland-ghostty; exact error in log"
+}

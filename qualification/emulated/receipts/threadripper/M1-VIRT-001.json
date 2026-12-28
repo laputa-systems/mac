@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "M1-VIRT-001",
+  "outcome": "failed",
+  "backend": "pm-plan",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "24c6ec636a88221eb50e2803695021945f5721a2ed39e4f5c110eabdd4b1b3ea",
+    "plan_sha256": null
+  },
+  "started_utc": "2026-12-28T22:42:37Z",
+  "duration_s": 0.774,
+  "notes": "canonical laputa 3fcf902e8bb5388e13692279a84b96e82e3eafee aarch64 plan failed for maintained; exact error in log"
+}
