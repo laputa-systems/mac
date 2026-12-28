@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M0-MESA-001",
+  "outcome": "failed",
+  "backend": "host-build",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "2c9b5b7bb79111ce65a872f7ff88f7ee85648a9922e14cb0fb1f4020b3644afc"
+  },
+  "started_utc": "2026-12-28T20:14:24Z",
+  "duration_s": 17.063,
+  "notes": "meson configure or shim build failed on this host (musl/glibc portability suspected); see log"
+}

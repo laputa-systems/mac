@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M0-AURA-001",
+  "outcome": "failed",
+  "backend": "tcg",
+  "machine": "darwin",
+  "host": {
+    "hostname": "m1-max",
+    "system": "Darwin",
+    "machine": "arm64",
+    "uname": "Darwin m1-max 27.2.0 Darwin Kernel Version 27.2.0: Thu Oct 15 00:02:46 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6000 arm64"
+  },
+  "artifacts": {
+    "qemu_sha256": "87bccb95ef9218e4ba0a10bff8df6a72deb166b866b3b5e35b55518567a904e5",
+    "bootkc_sha256": "ee6b7a511ab14384f2b03c2991da1f6f3c57c4d46b5c857f2237e2e49d679cf3",
+    "dtree_sha256": "ac01ec79fbafe9feadd2b8c1b689eaefd519351fd0668bed100bfb0a1614284a",
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "started_utc": "2026-12-28T20:15:05Z",
+  "duration_s": 1.798,
+  "notes": "qemu exited before deadline; see stderr log"
+}

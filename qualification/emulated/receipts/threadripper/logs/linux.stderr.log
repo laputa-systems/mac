@@ -1,0 +1,1 @@
+Assertion failed: kc_exec_seg (../hw/arm/xnu_patch.c: kc_uses_mte: 102)

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M0-PROXY-001",
+  "outcome": "pass_replay",
+  "backend": "replay",
+  "machine": "darwin",
+  "host": {
+    "hostname": "m1-max",
+    "system": "Darwin",
+    "machine": "arm64",
+    "uname": "Darwin m1-max 27.2.0 Darwin Kernel Version 27.2.0: Thu Oct 15 00:02:46 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6000 arm64"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "c15871b81cbd8278afdf3b7e32694d1a0a981e83d21a870b2673ad8eade7e1d5"
+  },
+  "started_utc": "2026-12-28T20:15:08Z",
+  "duration_s": 0.199,
+  "notes": "synthetic m1n1 proxy fixture v1; hardware traces blocked (no dedicated bare-metal M1 target)"
+}

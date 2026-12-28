@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M0-EMU-007",
+  "outcome": "pass_emulated",
+  "backend": "tcg",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": "d95566cb3a686e8e34d5b035c2c76e9946413b56cc5fdf84aea5bcdfeb998cc2",
+    "bootkc_sha256": "b546ceaaaed2173a48f7cf0f79072ff1fe48164917bfc56a3bfec97c5a2113df",
+    "dtree_sha256": "ac01ec79fbafe9feadd2b8c1b689eaefd519351fd0668bed100bfb0a1614284a",
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "started_utc": "2026-12-28T20:14:09Z",
+  "duration_s": 12.707,
+  "notes": "negative control: payload linked with wrong uart0 phys must not emit sentinel"
+}

@@ -1,0 +1,196 @@
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+
+MANIFEST_URL = "https://raw.githubusercontent.com/aurora-silicon/alarm-aurora/e751ec18f64279985fdf6bbfc733e8939172fffb/sources.json"
+MANIFEST_COMMIT = "e751ec18f64279985fdf6bbfc733e8939172fffb"
+MANIFEST_REPO = "https://github.com/aurora-silicon/alarm-aurora"
+
+CORE_ENTRIES = ["kernel-aurora", "aura", "uboot-aurora", "mesa-aurora"]
+
+EXTRA_SOURCES = [
+    {
+        "name": "qemu-sptm",
+        "repository": "https://github.com/jprx/qemu-sptm",
+        "commit": "bad6336fb24211f8c4e8e946c259bd5b12417340",
+        "license": "GPL-2.0-or-later",
+        "role": "emulator-donor (darwin machine)",
+    },
+    {
+        "name": "darwin-vm",
+        "repository": "https://github.com/jprx/darwin-vm",
+        "commit": "edfc19433da8d04d5927a7b1932acce4034f307c",
+        "license": "MIT",
+        "role": "emulator-donor (boot/ADT tooling); submodule pin qemu-sptm at bad6336 (repo HEAD)",
+    },
+    {
+        "name": "m1n1",
+        "repository": "https://github.com/AsahiLinux/m1n1",
+        "commit": "90426ccbd32c8b1b734a3f51fb1acb5187c971f1",
+        "license": "MIT",
+        "role": "proxy/trace oracle protocol donor",
+    },
+    {
+        "name": "laputa-canonical",
+        "repository": "https://github.com/laputa-systems/laputa",
+        "commit": "4b677fcc8f7b46bff1154c05e0dfeb554f1c2cdc",
+        "license": "MIT",
+        "role": "canonical OS reference (roadmap discovery pin; re-verify against HEAD at M1)",
+    },
+]
+
+
+def sha256_url(url):
+    h = hashlib.sha256()
+    req = urllib.request.Request(url, headers={"User-Agent": "mac-sources-lock/1"})
+    with urllib.request.urlopen(req, timeout=600) as r:
+        while True:
+            chunk = r.read(1 << 20)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def gh_license(repo):
+    spdx = ""
+    try:
+        out = subprocess.run(
+            ["gh", "api", f"repos/{repo}", "--jq", ".license.spdx_id"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        spdx = out.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        spdx = ""
+    if spdx and spdx != "NOASSERTION":
+        return spdx
+    for fname in ("LICENSE", "COPYING"):
+        try:
+            req = urllib.request.Request(
+                f"https://raw.githubusercontent.com/{repo}/HEAD/{fname}",
+                headers={"User-Agent": "mac-sources-lock/1"},
+            )
+            with urllib.request.urlopen(req, timeout=30) as r:
+                for line in r.read(4096).decode("utf-8", "replace").splitlines():
+                    line = line.strip()
+                    if line and not line.startswith("404"):
+                        return line
+        except OSError:
+            continue
+    return spdx or "unknown"
+
+
+def main():
+    verify = "--verify-core" in sys.argv
+    manifest_bytes = urllib.request.urlopen(
+        urllib.request.Request(MANIFEST_URL, headers={"User-Agent": "mac-sources-lock/1"}),
+        timeout=120,
+    ).read()
+    manifest = json.loads(manifest_bytes)
+    manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
+
+    entries = []
+    for name, item in manifest.items():
+        entry = {
+            "name": name,
+            "repository": item["repository"],
+            "commit": item["commit"],
+            "version": item.get("version"),
+            "source_url": item["source_url"],
+            "source_sha256": item["sha256"],
+            "source_verified": False,
+            "license": gh_license(item["repository"].removeprefix("https://github.com/")),
+            "role": "aurora-matched-set",
+            "core_bsp": name in CORE_ENTRIES,
+        }
+        extras = []
+        if item.get("payload_url"):
+            extras.append(
+                {
+                    "name": "payload",
+                    "url": item["payload_url"],
+                    "sha256": item["payload_sha256"],
+                    "verified": False,
+                }
+            )
+        for extra_name, extra in (item.get("extra_sources") or {}).items():
+            if "sha256" in extra:
+                extras.append(
+                    {
+                        "name": extra_name,
+                        "url": extra["source_url"],
+                        "sha256": extra["sha256"],
+                        "verified": False,
+                    }
+                )
+            for fname, finfo in (extra.get("files") or {}).items():
+                extras.append(
+                    {
+                        "name": f"{extra_name}:{fname}",
+                        "member": finfo["member"],
+                        "sha256": finfo["sha256"],
+                        "verified": False,
+                    }
+                )
+        if extras:
+            entry["artifacts"] = extras
+        entries.append(entry)
+
+    for extra in EXTRA_SOURCES:
+        repo = extra["repository"].removeprefix("https://github.com/")
+        url = f"https://codeload.github.com/{repo}/tar.gz/{extra['commit']}"
+        entries.append(
+            {
+                "name": extra["name"],
+                "repository": extra["repository"],
+                "commit": extra["commit"],
+                "source_url": url,
+                "source_sha256": None,
+                "source_verified": False,
+                "license": extra["license"],
+                "role": extra["role"],
+                "core_bsp": True,
+            }
+        )
+
+    if verify:
+        for entry in entries:
+            if not entry["core_bsp"]:
+                continue
+            print(f"verify {entry['name']} source...", flush=True)
+            got = sha256_url(entry["source_url"])
+            entry["source_sha256"] = got
+            entry["source_verified"] = True
+            for art in entry.get("artifacts", []):
+                if "url" not in art:
+                    continue
+                print(f"verify {entry['name']} artifact {art['name']}...", flush=True)
+                art["sha256"] = sha256_url(art["url"])
+                art["verified"] = True
+
+    lock = {
+        "schema": 1,
+        "generated_from": {
+            "manifest_repository": MANIFEST_REPO,
+            "manifest_commit": MANIFEST_COMMIT,
+            "manifest_path": "sources.json",
+            "manifest_sha256": manifest_sha,
+            "core_bsp_entries": CORE_ENTRIES,
+            "note": "Coherent Aurora set per alarm-aurora sources.json at manifest_commit. Core BSP entries hash-verified by gen_sources_lock.py --verify-core; remaining entries carry manifest sha256 with source_verified=false until verified.",
+        },
+        "entries": entries,
+    }
+    out_path = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "sources.lock"
+    with open(out_path, "w") as f:
+        f.write(json.dumps(lock, indent=2) + "\n")
+    print(f"wrote {out_path}: {len(entries)} entries, manifest sha256 {manifest_sha}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M0-EMU-006",
+  "outcome": "pass_emulated",
+  "backend": "tcg",
+  "machine": "darwin",
+  "host": {
+    "hostname": "m1-max",
+    "system": "Darwin",
+    "machine": "arm64",
+    "uname": "Darwin m1-max 27.2.0 Darwin Kernel Version 27.2.0: Thu Oct 15 00:02:46 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6000 arm64"
+  },
+  "artifacts": {
+    "qemu_sha256": "87bccb95ef9218e4ba0a10bff8df6a72deb166b866b3b5e35b55518567a904e5",
+    "bootkc_sha256": "018985dc2233dee8de394a1ecc96f6e9dcfdb93bfe98f194b9bbd76fe0556574",
+    "dtree_sha256": "ee552d0f7ea8dad8a91cb120a9d7da436c48ba75b369f5cefc26df17f86cfbfa",
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "started_utc": "2026-12-28T20:14:51Z",
+  "duration_s": 1.796,
+  "notes": "negative control: firmware-version mismatch must make qemu exit before sentinel"
+}

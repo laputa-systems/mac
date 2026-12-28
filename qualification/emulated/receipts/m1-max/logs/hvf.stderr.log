@@ -1,0 +1,3 @@
+warning: not an MH_FILESET kernelcache
+warning: couldn't find img4 kext
+qemu-system-aarch64: Error: ret = HV_BAD_ARGUMENT (0xfae94003, at ../accel/hvf/hvf-all.c:123)

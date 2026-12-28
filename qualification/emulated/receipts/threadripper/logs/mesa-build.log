@@ -1,0 +1,513 @@
+The Meson build system
+Version: 1.12.1
+Source dir: /home/josh/repos/laputa-systems/mac/.work/src/mesa-check
+Build dir: /home/josh/repos/laputa-systems/mac/.work/tmp/m0/mesa-build
+Build type: native build
+DEPRECATION: Option "gallium-drivers" value 'asahi' is replaced by 'aurora'
+Project name: mesa
+Project version: 27.0.0-devel
+C compiler for the host machine: /usr/bin/ccache cc (gcc 15.2.0 "cc (Alpine 15.2.0) 15.2.0")
+C linker for the host machine: cc ld.bfd 2.45.1
+C++ compiler for the host machine: /usr/bin/ccache c++ (gcc 15.2.0 "c++ (Alpine 15.2.0) 15.2.0")
+C++ linker for the host machine: c++ ld.bfd 2.45.1
+Host machine cpu family: x86_64
+Host machine cpu: x86_64
+Checking for size of "void*" : 8 
+Checking if define "__ANDROID__" exists: NO 
+Checking if "-mtls-dialect=gnu2" runs: YES
+Checking if "split TLSDESC" links: YES 
+Dependency libglvnd for host machine skipped: feature glvnd disabled
+Program glslangValidator found: NO
+Found pkg-config: YES (/usr/bin/pkg-config) 3.0.11
+Run-time dependency libdrm found: YES 2.4.134
+Dependency libva for host machine skipped: feature gallium-va disabled
+Program python3.16 found: NO
+Program python3.15 found: YES 3.15.1 3.15.1 (/home/josh/.local/bin/python3.15)
+Program python3.14 found: YES 3.14.11 3.14.11 (/usr/bin/python3.14)
+Fetching value of define "ETIME" : 62 
+Compiler for C supports arguments -gsplit-dwarf: YES 
+Compiler for C supports link arguments -Wl,--gdb-index: NO 
+Checking for function "bswap32" : YES 
+Checking for function "bswap64" : YES 
+Checking for function "clz" : YES 
+Checking for function "clzll" : YES 
+Checking for function "ctz" : YES 
+Checking for function "expect" : YES 
+Checking for function "ffs" : YES 
+Checking for function "ffsll" : YES 
+Checking for function "popcount" : YES 
+Checking for function "popcountll" : YES 
+Checking for function "unreachable" : YES 
+Checking for function "types_compatible_p" : YES 
+Checking for function "__builtin_add_overflow" : YES 
+Checking for function "__builtin_add_overflow_p" : YES 
+Checking for function "__builtin_sub_overflow_p" : YES 
+Checking for function "__builtin_arm_get_fpscr" : NO 
+Checking for function "__builtin_arm_set_fpscr" : NO 
+Checking for function "__builtin_aarch64_get_fpcr" : NO 
+Checking for function "__builtin_aarch64_set_fpcr" : NO 
+Compiler for C supports function attribute const: YES 
+Compiler for C supports function attribute flatten: YES 
+Compiler for C supports function attribute malloc: YES 
+Compiler for C supports function attribute pure: YES 
+Compiler for C supports function attribute unused: YES 
+Compiler for C supports function attribute warn_unused_result: YES 
+Compiler for C supports function attribute weak: YES 
+Compiler for C supports function attribute format: YES 
+Compiler for C supports function attribute packed: YES 
+Compiler for C supports function attribute returns_nonnull: YES 
+Compiler for C supports function attribute alias: YES 
+Compiler for C supports function attribute noreturn: YES 
+Compiler for C supports function attribute optimize: YES 
+Compiler for C supports function attribute cold: YES 
+Compiler for C supports function attribute visibility:hidden: YES 
+Checking if "__uint128_t" compiles: YES 
+Checking for function "fmemopen" : YES 
+Checking for function "mallinfo2" : NO 
+Checking if "gc-sections" links: YES 
+Compiler for C supports arguments -Werror=implicit-function-declaration: YES 
+Compiler for C supports arguments -Werror=missing-prototypes: YES 
+Compiler for C supports arguments -Werror=return-type: YES 
+Compiler for C supports arguments -Werror=empty-body: YES 
+Compiler for C supports arguments -Werror=incompatible-pointer-types: YES 
+Compiler for C supports arguments -Werror=int-conversion: YES 
+Compiler for C supports arguments -Wimplicit-fallthrough: YES 
+Compiler for C supports arguments -Wmisleading-indentation: YES 
+Compiler for C supports arguments -Wno-error=maybe-uninitialized: YES 
+Compiler for C supports arguments -Wno-missing-field-initializers: YES 
+Compiler for C supports arguments -Wno-format-truncation: YES 
+Compiler for C supports arguments -Wno-nonnull-compare: YES 
+Compiler for C supports arguments -fno-math-errno: YES 
+Compiler for C supports arguments -fno-trapping-math: YES 
+Compiler for C supports arguments -Qunused-arguments: NO 
+Compiler for C supports arguments -fno-common: YES 
+Compiler for C supports arguments -Wno-unknown-pragmas: YES 
+Compiler for C supports arguments -fzero-init-padding-bits=unions: YES 
+Compiler for C supports arguments -Wno-microsoft-enum-value: NO 
+Compiler for C supports arguments -Wno-unused-function: YES 
+Compiler for C supports arguments -fansi-escape-codes: NO 
+Compiler for C supports arguments -Werror=format: YES 
+Compiler for C supports arguments -Wformat-security: YES 
+Compiler for C supports arguments -Werror=thread-safety: NO 
+Compiler for C supports arguments -ffunction-sections: YES 
+Compiler for C supports arguments -fdata-sections: YES 
+Compiler for C++ supports arguments -Werror=return-type: YES 
+Compiler for C++ supports arguments -Werror=empty-body: YES 
+Compiler for C++ supports arguments -Wmisleading-indentation: YES 
+Compiler for C++ supports arguments -Wno-error=maybe-uninitialized: YES 
+Compiler for C++ supports arguments -Wno-non-virtual-dtor: YES 
+Compiler for C++ supports arguments -Wno-missing-field-initializers: YES 
+Compiler for C++ supports arguments -Wno-format-truncation: YES 
+Compiler for C++ supports arguments -fno-math-errno: YES 
+Compiler for C++ supports arguments -fno-trapping-math: YES 
+Compiler for C++ supports arguments -Qunused-arguments: NO 
+Compiler for C++ supports arguments -flifetime-dse=1: YES 
+Compiler for C++ supports arguments -Wno-unknown-pragmas: YES 
+Compiler for C++ supports arguments -fzero-init-padding-bits=unions: YES 
+Compiler for C++ supports arguments -Wno-microsoft-enum-value: NO 
+Compiler for C++ supports arguments -fansi-escape-codes: NO 
+Compiler for C++ supports arguments -Werror=format: YES 
+Compiler for C++ supports arguments -Wformat-security: YES 
+Compiler for C++ supports arguments -ffunction-sections: YES 
+Compiler for C++ supports arguments -fdata-sections: YES 
+Compiler for C supports arguments -Wno-override-init: YES 
+Compiler for C supports arguments -Wno-initializer-overrides: NO 
+Compiler for C supports arguments -Werror=pointer-arith: YES 
+Compiler for C supports arguments -Werror=vla: YES 
+Compiler for C supports arguments -Werror=gnu-empty-initializer: NO 
+Compiler for C supports arguments -Wgnu-pointer-arith: NO 
+Compiler for C++ supports arguments -Werror=pointer-arith: YES 
+Compiler for C++ supports arguments -Werror=vla: YES 
+Compiler for C++ supports arguments -Werror=gnu-empty-initializer: NO 
+Compiler for C++ supports arguments -Wgnu-pointer-arith: NO 
+Compiler for C supports arguments -Werror=date-time: YES 
+Compiler for C supports arguments -Werror=gnu-alignof-expression: NO 
+Compiler for C supports arguments -Werror=ignored-qualifiers: YES 
+Compiler for C supports arguments -Werror=implicit-fallthrough: YES 
+Compiler for C supports arguments -Werror=int-conversion: YES (cached)
+Compiler for C supports arguments -Werror=missing-prototypes: YES (cached)
+Compiler for C supports arguments -Werror=pragma-pack: NO 
+Compiler for C supports arguments -Werror=pragma-pack-suspicious-include: NO 
+Compiler for C supports arguments -Werror=sizeof-array-div: YES 
+Compiler for C supports arguments -Werror=string-plus-int: NO 
+Compiler for C supports arguments -Werror=unreachable-code-loop-increment: NO 
+Compiler for C++ supports arguments -D_LIBCPP_ENABLE_THREAD_SAFETY_ANNOTATIONS: YES 
+Compiler for C++ supports arguments -Werror=date-time: YES 
+Compiler for C++ supports arguments -Werror=gnu-alignof-expression: NO 
+Compiler for C++ supports arguments -Werror=ignored-qualifiers: YES 
+Compiler for C++ supports arguments -Werror=implicit-fallthrough: YES 
+Compiler for C++ supports arguments -Werror=pragma-pack: NO 
+Compiler for C++ supports arguments -Werror=pragma-pack-suspicious-include: NO 
+Compiler for C++ supports arguments -Werror=sizeof-array-div: YES 
+Compiler for C++ supports arguments -Werror=string-plus-int: NO 
+Compiler for C++ supports arguments -Werror=unreachable-code-loop-increment: NO 
+Compiler for C++ supports arguments -Werror=missing-declarations: YES 
+Checking for function "__builtin_ia32_clflushopt" : YES 
+Checking if "GCC atomic builtins" compiles: YES 
+Checking if "GCC atomic builtins required -latomic" links: YES 
+Checking if "GCC 64bit atomics" with dependency  links: YES 
+Library ws2_32 found: NO
+Header "sys/sysmacros.h" has symbol "major" : YES 
+Header "sys/sysmacros.h" has symbol "minor" : YES 
+Header "sys/sysmacros.h" has symbol "makedev" : YES 
+Header "sys/mkdev.h" has symbol "major" : NO 
+Check usable header "sched.h" : YES 
+Checking for function "sched_getaffinity" : YES 
+Check usable header "xlocale.h" : NO 
+Check usable header "linux/futex.h" : YES 
+Check usable header "endian.h" : YES 
+Check usable header "dlfcn.h" : YES 
+Check usable header "sys/shm.h" : YES 
+Check usable header "cet.h" : YES 
+Check usable header "pthread_np.h" : NO 
+Check usable header "poll.h" : YES 
+Check usable header "sys/inotify.h" : YES 
+Check usable header "linux/udmabuf.h" : YES 
+Check usable header "fenv.h" : YES 
+Checking for function "strtof" : YES 
+Checking for function "mkostemp" : YES 
+Checking for function "memfd_create" : YES 
+Checking for function "random_r" : NO 
+Checking for function "flock" : YES 
+Checking for function "strtok_r" : YES 
+Checking for function "getrandom" : YES 
+Checking for function "qsort_s" : NO 
+Checking for function "posix_fallocate" : YES 
+Checking for function "secure_getenv" : YES 
+Checking for function "sysconf" : YES 
+Header "unistd.h" has symbol "_SC_PHYS_PAGES" : YES 
+Compiler for C++ supports arguments -fno-permissive: YES 
+Checking if "GNU qsort_r" links: YES 
+Header "time.h" has symbol "struct timespec" : YES 
+Checking for function "thrd_create" : YES 
+Header "errno.h" has symbol "program_invocation_name" : YES 
+Header "math.h" has symbol "issignaling" : NO 
+Checking for function "posix_memalign" : YES 
+Checking whether type "struct dirent" has member "d_type" : YES 
+Checking if "strtod has locale support" links: YES 
+Checking if "Bsymbolic" links: YES 
+Checking if "z nodelete" links: YES 
+Checking if "version-script" links: YES 
+Checking if "dynamic-list" links: YES 
+Compiler for C supports link arguments -Wl,--build-id=sha1: YES 
+Checking for function "dlopen" : YES 
+Checking for function "dladdr" with dependency : YES 
+Checking for function "dl_iterate_phdr" : YES 
+Checking for function "clock_gettime" : YES 
+Run-time dependency zlib found: YES 1.4
+Found CMake: /usr/bin/cmake (4.5.1)
+Run-time dependency libdisplay-info found: NO  (tried pkg-config and cmake)
+Run-time dependency libzstd found: YES 1.6.0
+Run-time dependency threads found: YES
+Checking for function "pthread_setaffinity_np" with dependency threads: YES 
+Run-time dependency expat found: YES 2.11.0
+Library m found: YES
+Run-time dependency libudev found: NO  (tried pkg-config and cmake)
+llvm-config found: YES (/usr/bin/llvm-config) 23.1.7
+Run-time dependency LLVM (modules: bitwriter, core, coverage, engine, executionengine, instcombine, irreader, libdriver, linker, lto, mcdisassembler, mcjit, native, option, scalaropts, target, transformutils, abi, all-targets, coroutines, frontenddriver, frontendhlsl, lto, windowsdriver) found: YES 23.1.7
+Run-time dependency llvmspirvlib found: YES 23.1.0.0
+Run-time dependency spirv-tools found: YES 2026.6.0
+Library clang-cpp found: YES
+Run-time dependency lua54 found: NO  (tried pkg-config and cmake)
+Run-time dependency lua5.4 found: NO  (tried pkg-config and cmake)
+Run-time dependency lua-5.4 found: NO  (tried pkg-config and cmake)
+Run-time dependency lua53 found: NO  (tried pkg-config and cmake)
+Run-time dependency lua5.3 found: NO  (tried pkg-config and cmake)
+Run-time dependency lua-5.3 found: NO  (tried pkg-config and cmake)
+Run-time dependency lua found: NO  (tried pkg-config)
+Run-time dependency libelf found: YES 0.195
+Run-time dependency valgrind found: NO  (tried pkg-config)
+Program bison found: YES (/usr/bin/bison)
+Program bison found: YES 3.8.2 3.8.2 (/usr/bin/bison)
+Program flex found: YES (/usr/bin/flex)
+Program ln found: YES (/bin/ln)
+Run-time dependency libunwind found: NO  (tried pkg-config and cmake)
+Run-time dependency OpenMP found: YES 4.5
+Library sensors found: NO
+Program nm found: YES (/usr/bin/nm)
+Program symbols-check.py found: YES (/usr/bin/python3 /home/josh/repos/laputa-systems/mac/.work/src/mesa-check/bin/symbols-check.py)
+Program install_megadrivers.py found: YES (/usr/bin/python3 /home/josh/repos/laputa-systems/mac/.work/src/mesa-check/bin/install_megadrivers.py)
+Checking for size of "void *" : 8 
+Compiler for C supports arguments -Wno-error: YES 
+Program xmllint found: YES (/usr/bin/xmllint)
+Compiler for C++ supports arguments -std=c++2a: YES 
+Compiler for C supports arguments -Wno-misleading-indentation: YES 
+Checking whether type "spvtools::LinkerOptions" has member "SetAllowPtrTypeMismatch(true)" with dependency SPIRV-Tools: YES 
+Compiler for C supports link arguments -fPIC: YES 
+Program decode.py found: YES (/home/josh/repos/laputa-systems/mac/.work/src/mesa-check/src/compiler/isaspec/decode.py)
+Program encode.py found: YES (/home/josh/repos/laputa-systems/mac/.work/src/mesa-check/src/compiler/isaspec/encode.py)
+Compiler for C supports arguments -Werror=gnu-pointer-arith: NO 
+Run-time dependency iokit found: NO  (tried pkg-config and cmake)
+Compiler for C++ supports arguments -Wno-c99-designator: NO 
+Compiler for C++ supports arguments -Wno-c99-designator: NO (cached)
+Library EGL found: NO
+Library GLESv2 found: NO
+Program sphinx-build skipped: feature html-docs disabled
+Build targets in project: 356
+NOTICE: Future-deprecated features used:
+ * 1.11.0: {'should_fail arg in test'}
+
+mesa 27.0.0-devel
+
+  Directories
+    prefix         : /usr/local
+    libdir         : lib
+    includedir     : include
+
+  Common C and C++ arguments
+    c_cpp_args     : -mtls-dialect=gnu2
+
+  OpenGL
+    OpenGL         : YES
+    ES1            : YES
+    ES2            : YES
+    GLVND          : NO
+
+  DRI
+    Platform       : drm
+    Driver dir     : /usr/local/lib/dri
+
+  GLX
+    Enabled        : NO
+    Provider       : None
+
+  EGL
+    Enabled        : NO
+
+  GBM
+    Enabled        : NO
+
+  Vulkan
+    Drivers        : NO
+
+  Video
+    Codecs         : all_free av1dec av1enc vp9dec mpeg12dec jpegdec
+    APIs           : NO
+    Encoding       : YES
+
+  LLVM
+    Required       : enabled
+    Version        : 23.1.7
+
+  Gallium
+    Enabled        : YES
+    Drivers        : aurora
+    Platforms      :
+    Frontends      : mesa
+    HUD lm-sensors : NO
+    GFX/Compute    : YES
+
+  Perfetto
+    Enabled        : NO
+
+  Teflon (TensorFlow Lite delegate)
+    Enabled        : NO
+
+  Torx (PyTorch backend)
+    Enabled        : NO
+
+  User defined options
+    build-tests    : true
+    egl            : disabled
+    gallium-drivers: asahi
+    gbm            : disabled
+    glx            : disabled
+    platforms      : 
+    tools          : drm-shim
+    vulkan-drivers : 
+
+Found ninja-1.9.0 at /usr/bin/ninja
+ninja: entering directory '/home/josh/repos/laputa-systems/mac/.work/tmp/m0/mesa-build'
+[1/144] Compiling C object src/util/libmesa_util_simd.a.p/streaming-load-memcpy.c.o
+[2/144] Compiling C object src/util/libmesa_util_clflushopt.a.p/cache_ops_x86_clflushopt.c.o
+[3/144] Compiling C object src/util/libmesa_util_clflush.a.p/cache_ops_x86.c.o
+[4/144] Generating src/util/format_srgb with a custom command (wrapped by meson to capture output)
+[5/144] Generating src/util/format/u_format_pack.h with a custom command (wrapped by meson to capture output)
+[6/144] Generating src/util/format/u_format_table.c with a custom command (wrapped by meson to capture output)
+[7/144] Compiling C object src/util/blake3/libblake3.a.p/blake3_avx512_x86-64_unix.S.o
+[8/144] Compiling C object src/util/blake3/libblake3.a.p/blake3_avx2_x86-64_unix.S.o
+[9/144] Compiling C object src/util/blake3/libblake3.a.p/blake3_sse41_x86-64_unix.S.o
+[10/144] Compiling C object src/util/blake3/libblake3.a.p/blake3_sse2_x86-64_unix.S.o
+[11/144] Compiling C object src/util/blake3/libblake3.a.p/blake3_portable.c.o
+[12/144] Compiling C object src/util/blake3/libblake3.a.p/blake3_dispatch.c.o
+[13/144] Compiling C object src/util/blake3/libblake3.a.p/blake3.c.o
+[14/144] Compiling C object src/c11/impl/libmesa_util_c11.a.p/threads_posix.c.o
+[15/144] Compiling C object src/c11/impl/libmesa_util_c11.a.p/time.c.o
+[16/144] Generating src/aurora/isa/agx3b_disasm.c with a custom command (wrapped by meson to capture output)
+[17/144] Generating src/util/shader_stats.h with a custom command (wrapped by meson to capture output)
+[18/144] Generating src/util/format/u_format_gen.h with a custom command (wrapped by meson to capture output)
+[19/144] Generating src/aurora/genxml/agx_pack.h with a custom command (wrapped by meson to capture output)
+[20/144] Linking static target src/util/libmesa_util_clflushopt.a
+[21/144] Linking static target src/c11/impl/libmesa_util_c11.a
+[22/144] Linking static target src/util/libmesa_util_clflush.a
+[23/144] Linking static target src/util/libmesa_util_simd.a
+[24/144] Linking static target src/util/blake3/libblake3.a
+[25/144] Compiling C object src/aurora/drm-shim/libasahi_noop_drm_shim.so.p/asahi_agx3c_submit_gate.c.o
+[26/144] Compiling C object src/aurora/drm-shim/libasahi_noop_drm_shim.so.p/asahi_agx3b_stream_validator.c.o
+[27/144] Compiling C object src/aurora/drm-shim/libasahi_noop_drm_shim.so.p/asahi_g15s_stream_gate.c.o
+[28/144] Compiling C object src/aurora/drm-shim/libasahi_noop_drm_shim.so.p/aurora_noop.c.o
+[29/144] Compiling C object src/aurora/drm-shim/libasahi_noop_drm_shim.so.p/asahi_noop.c.o
+[30/144] Compiling C object src/aurora/isa/libagx3b_disasm.a.p/meson-generated_.._agx3b_disasm.c.o
+[31/144] Linking static target src/aurora/isa/libagx3b_disasm.a
+[32/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_tessellate_core.c.o
+[33/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_stream_terminate_core.c.o
+[34/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_stream_link_core.c.o
+[35/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_state_update_core.c.o
+[36/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_state_core.c.o
+[37/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_ppp_state_core.c.o
+[38/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_index_list_core.c.o
+[39/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_mesh_core.c.o
+[40/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_decode_core.c.o
+[41/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_hal200_bind_tail_core.c.o
+[42/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_vdm_barrier_core.c.o
+[43/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_ppp_w_clamp_cull2_core.c.o
+[44/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_ppp_viewport_payload_core.c.o
+[45/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_ppp_hal200_graphics_core.c.o
+[46/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx_ioto_core.c.o
+[47/144] Compiling C object src/aurora/lib/libasahi_decode.a.p/agx3_cdm_decode_core.c.o
+[48/144] Compiling C object src/drm-shim/libdrm_shim.a.p/drm_shim.c.o
+[49/144] Compiling C object src/drm-shim/libdrm_shim.a.p/device.c.o
+[50/144] Compiling C object src/util/libmesa_util.a.p/u_debug_symbol.c.o
+[51/144] Compiling C object src/util/libmesa_util.a.p/u_debug_stack.c.o
+[52/144] Compiling C object src/util/libmesa_util.a.p/u_sync_provider.c.o
+[53/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_zs.c.o
+[54/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_yuv.c.o
+[55/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_unpack_neon.c.o
+[56/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_tests.c.o
+[57/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_s3tc.c.o
+[58/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_rgtc.c.o
+[59/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_other.c.o
+[60/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_latc.c.o
+[61/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_fxt1.c.o
+[62/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_etc.c.o
+[63/144] Compiling C object src/util/libmesa_util.a.p/format_u_format_bptc.c.o
+[64/144] Compiling C object src/util/libmesa_util.a.p/format_u_format.c.o
+[65/144] Compiling C object src/util/libmesa_util.a.p/mesa_cache_db_multipart.c.o
+[66/144] Compiling C object src/util/libmesa_util.a.p/mesa_cache_db.c.o
+[67/144] Compiling C object src/util/libmesa_util.a.p/vma.c.o
+[68/144] Compiling C object src/util/libmesa_util.a.p/vl_zscan_data.c.o
+[69/144] Compiling C object src/util/libmesa_util.a.p/u_worklist.c.o
+[70/144] Compiling C object src/util/libmesa_util.a.p/u_printf.c.o
+[71/144] Compiling C object src/util/libmesa_util.a.p/u_cpu_detect.c.o
+[72/144] Compiling C object src/util/libmesa_util.a.p/u_debug_memory.c.o
+[73/144] Compiling C object src/util/libmesa_util.a.p/u_debug.c.o
+[74/144] Compiling C object src/util/libmesa_util.a.p/u_mm.c.o
+[75/144] Compiling C object src/util/libmesa_util.a.p/u_math.c.o
+[76/144] Compiling C object src/util/libmesa_util.a.p/u_vector.c.o
+[77/144] Compiling C object src/util/libmesa_util.a.p/u_thread.c.o
+[78/144] Compiling C object src/util/libmesa_util.a.p/u_string.c.o
+[79/144] Compiling C object src/util/libmesa_util.a.p/u_shader_variant_cache.c.o
+[80/144] Compiling C object src/util/libmesa_util.a.p/u_range_remap.c.o
+[81/144] Compiling C object src/util/libmesa_util.a.p/u_queue.c.o
+[82/144] Compiling C object src/util/libmesa_util.a.p/u_hash_table.c.o
+[83/144] Compiling C object src/util/libmesa_util.a.p/u_dynarray.c.o
+[84/144] Compiling C object src/util/libmesa_util.a.p/u_dl.c.o
+[85/144] Compiling C object src/util/libmesa_util.a.p/u_call_once.c.o
+[86/144] Compiling C object src/util/libmesa_util.a.p/u_atomic.c.o
+[87/144] Compiling C object src/util/libmesa_util.a.p/texcompress_etc.c.o
+[88/144] Compiling C++ object src/util/libmesa_util.a.p/texcompress_astc.cpp.o
+[89/144] Compiling C++ object src/util/libmesa_util.a.p/texcompress_astc_luts_wrap.cpp.o
+[90/144] Compiling C++ object src/util/libmesa_util.a.p/texcompress_astc_luts.cpp.o
+[91/144] Compiling C object src/util/libmesa_util.a.p/strtod.c.o
+[92/144] Compiling C object src/util/libmesa_util.a.p/strndup.c.o
+[93/144] Compiling C object src/util/libmesa_util.a.p/meson-generated_.._format_u_format_table.c.o
+[94/144] Compiling C object src/util/libmesa_util.a.p/string_buffer.c.o
+[95/144] Compiling C object src/util/libmesa_util.a.p/sparse_array.c.o
+[96/144] Compiling C object src/util/libmesa_util.a.p/softfloat.c.o
+[97/144] Compiling C object src/util/libmesa_util.a.p/slab.c.o
+[98/144] Compiling C object src/util/libmesa_util.a.p/simple_mtx.c.o
+[99/144] Compiling C object src/util/libmesa_util.a.p/set.c.o
+[100/144] Compiling C object src/util/libmesa_util.a.p/rgtc.c.o
+[101/144] Compiling C object src/util/libmesa_util.a.p/register_allocate.c.o
+[102/144] Compiling C object src/util/libmesa_util.a.p/rb_tree.c.o
+[103/144] Compiling C object src/util/libmesa_util.a.p/range_minimum_query.c.o
+[104/144] Compiling C object src/util/libmesa_util.a.p/rand_xor.c.o
+[105/144] Compiling C object src/util/libmesa_util.a.p/ralloc.c.o
+[106/144] Compiling C object src/util/libmesa_util.a.p/rwlock.c.o
+[107/144] Compiling C++ object src/util/libmesa_util.a.p/u_qsort.cpp.o
+[108/144] Compiling C object src/util/libmesa_util.a.p/u_process.c.o
+[109/144] Compiling C object src/util/libmesa_util.a.p/perf_u_trace.c.o
+[110/144] Compiling C object src/util/libmesa_util.a.p/pb_slab.c.o
+[111/144] Compiling C object src/util/libmesa_util.a.p/os_socket.c.o
+[112/144] Compiling C object src/util/libmesa_util.a.p/os_misc.c.o
+[113/144] Compiling C object src/util/libmesa_util.a.p/os_memory_fd.c.o
+[114/144] Compiling C object src/util/libmesa_util.a.p/os_file_notify.c.o
+[115/144] Compiling C object src/util/libmesa_util.a.p/os_file.c.o
+[116/144] Compiling C object src/util/libmesa_util.a.p/os_time.c.o
+[117/144] Compiling C object src/util/libmesa_util.a.p/mesa-blake3.c.o
+[118/144] Compiling C object src/util/libmesa_util.a.p/memstream.c.o
+[119/144] Compiling C object src/util/libmesa_util.a.p/lut.c.o
+[120/144] Compiling C object src/util/libmesa_util.a.p/log.c.o
+[121/144] Compiling C object src/util/libmesa_util.a.p/u_idalloc.c.o
+[122/144] Compiling C object src/util/libmesa_util.a.p/helpers.c.o
+[123/144] Compiling C object src/util/libmesa_util.a.p/hash_table.c.o
+[124/144] Compiling C object src/util/libmesa_util.a.p/half_float.c.o
+[125/144] Compiling C object src/util/libmesa_util.a.p/futex.c.o
+[126/144] Compiling C object src/util/libmesa_util.a.p/fossilize_db.c.o
+[127/144] Compiling C object src/util/libmesa_util.a.p/float8.c.o
+[128/144] Compiling C object src/util/libmesa_util.a.p/fast_idiv_by_const.c.o
+[129/144] Compiling C object src/util/libmesa_util.a.p/double.c.o
+[130/144] Compiling C object src/util/libmesa_util.a.p/disk_cache_os.c.o
+[131/144] Compiling C object src/util/libmesa_util.a.p/disk_cache.c.o
+[132/144] Compiling C object src/util/libmesa_util.a.p/dag.c.o
+[133/144] Compiling C object src/util/libmesa_util.a.p/crc32.c.o
+[134/144] Compiling C object src/util/libmesa_util.a.p/thread_sched.c.o
+ninja: job failed with status 1: /usr/bin/ccache cc -Isrc/drm-shim/libdrm_shim.a.p -Isrc/drm-shim -I../../../src/mesa-check/src/drm-shim -Iinclude -I../../../src/mesa-check/include -Isrc -I../../../src/mesa-check/src -Isrc/util -Isrc/util/format -I/usr/include/libdrm -fvisibility=hidden -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=c11 -O2 -g -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS '-DPACKAGE_VERSION="27.0.0-devel"' '-DPACKAGE_VERSION_NUMERIC="27.0.0"' -DHAVE_OPENGL=1 -DHAVE_OPENGL_ES_1=1 -DHAVE_OPENGL_ES_2=1 -DHAVE_AURORA -DMESA_SYSTEM_HAS_KMS_DRM=1 -DVIDEO_CODEC_VC1DEC=0 -DVIDEO_CODEC_H264DEC=0 -DVIDEO_CODEC_H264ENC=0 -DVIDEO_CODEC_H265DEC=0 -DVIDEO_CODEC_H265ENC=0 -DVIDEO_CODEC_AV1DEC=1 -DVIDEO_CODEC_AV1ENC=1 -DVIDEO_CODEC_VP9DEC=1 -DVIDEO_CODEC_MPEG12DEC=1 -DVIDEO_CODEC_JPEGDEC=1 -DUSE_LIBGLVND=0 -DHAVE_LIBDRM -DHAVE_GFX_COMPUTE -DGLAPI_EXPORT_PROTO_ENTRY_POINTS=1 -DALLOW_KCMP -DMESA_DEBUG=0 -DENABLE_SHADER_CACHE -DHAVE___BUILTIN_BSWAP32 -DHAVE___BUILTIN_BSWAP64 -DHAVE___BUILTIN_CLZ -DHAVE___BUILTIN_CLZLL -DHAVE___BUILTIN_CTZ -DHAVE___BUILTIN_EXPECT -DHAVE___BUILTIN_FFS -DHAVE___BUILTIN_FFSLL -DHAVE___BUILTIN_POPCOUNT -DHAVE___BUILTIN_POPCOUNTLL -DHAVE___BUILTIN_UNREACHABLE -DHAVE___BUILTIN_TYPES_COMPATIBLE_P -DHAVE___BUILTIN_ADD_OVERFLOW -DHAVE___BUILTIN_ADD_OVERFLOW_P -DHAVE___BUILTIN_SUB_OVERFLOW_P -DHAVE_FUNC_ATTRIBUTE_CONST -DHAVE_FUNC_ATTRIBUTE_FLATTEN -DHAVE_FUNC_ATTRIBUTE_MALLOC -DHAVE_FUNC_ATTRIBUTE_PURE -DHAVE_FUNC_ATTRIBUTE_UNUSED -DHAVE_FUNC_ATTRIBUTE_WARN_UNUSED_RESULT -DHAVE_FUNC_ATTRIBUTE_WEAK -DHAVE_FUNC_ATTRIBUTE_FORMAT -DHAVE_FUNC_ATTRIBUTE_PACKED -DHAVE_FUNC_ATTRIBUTE_RETURNS_NONNULL -DHAVE_FUNC_ATTRIBUTE_ALIAS -DHAVE_FUNC_ATTRIBUTE_NORETURN -DHAVE_FUNC_ATTRIBUTE_OPTIMIZE -DHAVE_FUNC_ATTRIBUTE_COLD -DHAVE_FUNC_ATTRIBUTE_VISIBILITY -DHAVE_UINT128 -DHAVE_FMEMOPEN -DUSE_SSE41 -DHAVE___BUILTIN_IA32_CLFLUSHOPT -DUSE_GCC_ATOMIC_BUILTINS -DMAJOR_IN_SYSMACROS -DHAS_SCHED_H -DHAS_SCHED_GETAFFINITY -DHAVE_LINUX_FUTEX_H -DHAVE_ENDIAN_H -DHAVE_DLFCN_H -DHAVE_SYS_SHM_H -DHAVE_CET_H -DHAVE_POLL_H -DHAVE_SYS_INOTIFY_H -DHAVE_LINUX_UDMABUF_H -DHAVE_FENV_H -DHAVE_STRTOF -DHAVE_MKOSTEMP -DHAVE_MEMFD_CREATE -DHAVE_FLOCK -DHAVE_STRTOK_R -DHAVE_GETRANDOM -DHAVE_POSIX_FALLOCATE -DHAVE_SECURE_GETENV -DHAVE_SYSCONF -DHAVE_SC_PHYS_PAGES -DHAVE_GNU_QSORT_R -DHAVE_STRUCT_TIMESPEC -DHAVE_PROGRAM_INVOCATION_NAME -DHAVE_POSIX_MEMALIGN -DHAVE_DIRENT_D_TYPE -DHAVE_STRTOD_L -DHAVE_DLADDR -DHAVE_DL_ITERATE_PHDR -DHAVE_ZLIB -DHAVE_ZSTD -DHAVE_COMPRESSION -DHAVE_PTHREAD -DHAVE_PTHREAD_SETAFFINITY '-DMESA_LLVM_VERSION_STRING="23.1.7"' -DLLVM_IS_SHARED=1 -DDRAW_LLVM_AVAILABLE=1 -DAMD_LLVM_AVAILABLE=1 -DGALLIVM_USE_ORCJIT=0 -DHAVE_SPIRV_TOOLS -DUSE_LIBELF -DTHREAD_SANITIZER=0 -DHAVE_OPENMP -DHAVE_RENDERDOC_INTEGRATION=1 -mtls-dialect=gnu2 -Werror=implicit-function-declaration -Werror=missing-prototypes -Werror=return-type -Werror=empty-body -Werror=incompatible-pointer-types -Werror=int-conversion -Wimplicit-fallthrough -Wmisleading-indentation -Wno-error=maybe-uninitialized -Wno-missing-field-initializers -Wno-format-truncation -Wno-nonnull-compare -fno-math-errno -fno-trapping-math -fno-common -Wno-unknown-pragmas -fzero-init-padding-bits=unions -Wno-unused-function -Werror=format -Wformat-security -ffunction-sections -fdata-sections -D_GNU_SOURCE -D_LARGEFILE64_SOURCE -fPIC -pthread -DXXH_FORCE_ALIGN_CHECK=0 -DXXH_FORCE_MEMORY_ACCESS=0 -MD -MQ src/drm-shim/libdrm_shim.a.p/drm_shim.c.o -MF src/drm-shim/libdrm_shim.a.p/drm_shim.c.o.d -o src/drm-shim/libdrm_shim.a.p/drm_shim.c.o -c ../../../src/mesa-check/src/drm-shim/drm_shim.c
+[01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:34:9:[m[K [01;35m[Kwarning: [m[K'[01m[K_LARGEFILE64_SOURCE[m[K' redefined
+   34 | #define [01;35m[K_LARGEFILE64_SOURCE[m[K
+      |         [01;35m[K^~~~~~~~~~~~~~~~~~~[m[K
+[01m[K<command-line>:[m[K [01;36m[Knote: [m[Kthis is the location of the previous definition
+In file included from [01m[K/usr/include/fortify/stdio.h:23[m[K,
+                 from [01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:37[m[K:
+[01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:344:14:[m[K [01;31m[Kerror: [m[Kredefinition of '[01m[Kfopen[m[K'
+  344 | PUBLIC FILE *[01;31m[Kfopen64[m[K(const char *path, const char *mode)
+      |              [01;31m[K^~~~~~~[m[K
+[01m[K/usr/include/stdio.h:70:7:[m[K [01;36m[Knote: [m[Kprevious definition of '[01m[Kfopen[m[K' with type '[01m[KFILE *(const char *, const char *)[m[K'
+   70 | FILE *[01;36m[Kfopen[m[K(const char *__restrict, const char *__restrict);
+      |       [01;36m[K^~~~~[m[K
+In file included from [01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:46[m[K:
+[01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:391:12:[m[K [01;31m[Kerror: [m[Kredefinition of '[01m[Kopen[m[K'
+  391 | PUBLIC int [01;31m[Kopen64[m[K(const char*, int, ...) __attribute__((alias("open")));
+      |            [01;31m[K^~~~~~[m[K
+[01m[K/usr/include/fcntl.h:34:5:[m[K [01;36m[Knote: [m[Kprevious definition of '[01m[Kopen[m[K' with type '[01m[Kint(const char *, int, ...)[m[K'
+   34 | int [01;36m[Kopen[m[K(const char *, int, ...);
+      |     [01;36m[K^~~~[m[K
+In file included from [01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:43[m[K:
+[01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:561:12:[m[K [01;31m[Kerror: [m[Kredefinition of '[01m[Kstat[m[K'
+  561 | PUBLIC int [01;31m[Kstat64[m[K(const char* path, struct stat64* stat_buf)
+      |            [01;31m[K^~~~~~[m[K
+[01m[K/usr/include/sys/stat.h:80:5:[m[K [01;36m[Knote: [m[Kprevious definition of '[01m[Kstat[m[K' with type '[01m[Kint(const char *, struct stat *)[m[K'
+   80 | int [01;36m[Kstat[m[K(const char *__restrict, struct stat *__restrict);
+      |     [01;36m[K^~~~[m[K
+[01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:615:12:[m[K [01;31m[Kerror: [m[Kredefinition of '[01m[Kfstat[m[K'
+  615 | PUBLIC int [01;31m[Kfstat64[m[K(int fd, struct stat64* stat_buf)
+      |            [01;31m[K^~~~~~~[m[K
+[01m[K/usr/include/sys/stat.h:81:5:[m[K [01;36m[Knote: [m[Kprevious definition of '[01m[Kfstat[m[K' with type '[01m[Kint(int,  struct stat *)[m[K'
+   81 | int [01;36m[Kfstat[m[K(int, struct stat *);
+      |     [01;36m[K^~~~~[m[K
+In file included from [01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:48[m[K:
+[01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:688:1:[m[K [01;31m[Kerror: [m[Kredefinition of '[01m[Kreaddir[m[K'
+  688 | [01;31m[Kreaddir64[m[K(DIR *dir)
+      | [01;31m[K^~~~~~~~~[m[K
+[01m[K/usr/include/dirent.h:36:16:[m[K [01;36m[Knote: [m[Kprevious definition of '[01m[Kreaddir[m[K' with type '[01m[Kstruct dirent *(DIR *)[m[K'
+   36 | struct dirent *[01;36m[Kreaddir[m[K(DIR *);
+      |                [01;36m[K^~~~~~~[m[K
+[01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:786:1:[m[K [01;31m[Kerror: [m[Kconflicting types for '[01m[Kioctl[m[K'; have '[01m[Kint(int,  long unsigned int, ...)[m[K'
+  786 | [01;31m[Kioctl[m[K(int fd, unsigned long request, ...)
+      | [01;31m[K^~~~~[m[K
+In file included from [01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:41[m[K:
+[01m[K/usr/include/sys/ioctl.h:115:5:[m[K [01;36m[Knote: [m[Kprevious declaration of '[01m[Kioctl[m[K' with type '[01m[Kint(int,  int, ...)[m[K'
+  115 | int [01;36m[Kioctl[m[K (int, int, ...);
+      |     [01;36m[K^~~~~[m[K
+In file included from [01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:42[m[K:
+[01m[K../../../src/mesa-check/src/drm-shim/drm_shim.c:866:1:[m[K [01;31m[Kerror: [m[Kredefinition of '[01m[Kmmap[m[K'
+  866 | [01;31m[Kmmap64[m[K(void* addr, size_t length, int prot, int flags, int fd, off64_t offset)
+      | [01;31m[K^~~~~~[m[K
+[01m[K/usr/include/sys/mman.h:120:7:[m[K [01;36m[Knote: [m[Kprevious definition of '[01m[Kmmap[m[K' with type '[01m[Kvoid *(void *, size_t,  int,  int,  int,  off_t)[m[K' {aka [m[K'[01m[Kvoid *(void *, long unsigned int,  int,  int,  int,  long int)[m[K'}
+  120 | void *[01;36m[Kmmap[m[K (void *, size_t, int, int, int, off_t);
+      |       [01;36m[K^~~~[m[K
+[01m[K../../../src/mesa-check/src/util/u_idalloc.c:[m[K In function '[01m[Kutil_idalloc_sparse_alloc[m[K':
+[01m[K../../../src/mesa-check/src/util/u_idalloc.c:300:13:[m[K [01;35m[Kwarning: [m[Kunused variable '[01m[Kmax_elements[m[K' [[01;35m[K-Wunused-variable[m[K]
+  300 |    unsigned [01;35m[Kmax_elements[m[K = UTIL_IDALLOC_MAX_ELEMS_PER_SEGMENT(buf);
+      |             [01;35m[K^~~~~~~~~~~~[m[K
+ninja: subcommand failed

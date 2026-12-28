@@ -1,0 +1,90 @@
+import struct
+import sys
+
+sys.path.insert(0, __file__.rsplit("/", 1)[0])
+from m0_config import CONFIG, MEMORY_MAP_PROPS
+
+
+def prop(name, data):
+    if isinstance(data, str):
+        data = data.encode() + b"\0"
+    elif isinstance(data, int):
+        data = struct.pack("<I", data)
+    elif isinstance(data, tuple) and len(data) == 2 and all(isinstance(x, int) for x in data):
+        data = struct.pack("<QQ", *data)
+    pad = (-len(data)) % 4
+    return name.encode().ljust(32, b"\0")[:32] + struct.pack("<I", len(data)) + data + b"\0" * pad
+
+
+def node(name, props, children):
+    all_props = [prop("name", name)] + [prop(n, d) for n, d in props]
+    body = b"".join(all_props) + b"".join(children)
+    return struct.pack("<II", len(all_props), len(children)) + body
+
+
+def io_reg(base, length):
+    return (base, length)
+
+
+def build(firmware_version=None):
+    cfg = CONFIG
+    fw = firmware_version or cfg["firmware_version"]
+
+    memory_map = node(
+        "memory-map",
+        [(name, (0, 0)) for name in MEMORY_MAP_PROPS],
+        [],
+    )
+    chosen = node(
+        "chosen",
+        [
+            ("firmware-version", fw),
+            ("dram-base", (cfg["dram_base"], 0)),
+            ("dram-size", (cfg["dram_size"], 0)),
+        ],
+        [memory_map],
+    )
+    cpu0 = node(
+        "cpu0",
+        [
+            ("clock-frequency", cfg["cntfrq_hz"]),
+            ("cpu-impl-reg", io_reg(cfg["cpu_impl_base"], cfg["impl_len"])),
+            ("cpm-impl-reg", io_reg(cfg["cpm_impl_base"], cfg["impl_len"])),
+        ],
+        [],
+    )
+    cpus = node("cpus", [], [cpu0])
+
+    aic = node(
+        "aic",
+        [
+            ("compatible", cfg["aic_compatible"]),
+            ("reg", io_reg(cfg["aic_reg"], cfg["aic_len"])),
+            ("aic-iack-offset", (cfg["aic_iack_offset"], 0)),
+            ("ipid-mask", b"\0" * 64),
+        ],
+        [],
+    )
+    uart0 = node("uart0", [("reg", io_reg(cfg["uart0_reg"], 0x1000))], [])
+    qemuport0 = node(
+        "qemuport0",
+        [
+            ("reg", io_reg(cfg["qemuport0_reg"], 0x1000)),
+            ("interrupts", cfg["qemuport0_irq"]),
+        ],
+        [],
+    )
+    ranges = struct.pack("<QQ", 0, cfg["iobase"])
+    arm_io = node("arm-io", [("ranges", ranges)], [aic, uart0, qemuport0])
+
+    root = node("root", [("compatible", fw)], [chosen, cpus, arm_io])
+    return root
+
+
+if __name__ == "__main__":
+    out_path = sys.argv[1]
+    fw = sys.argv[2] if len(sys.argv) > 2 else None
+    data = build(fw)
+    with open(out_path, "wb") as f:
+        f.write(data)
+    print(f"adt {len(data)} bytes -> {out_path} firmware={fw or CONFIG['firmware_version']}")

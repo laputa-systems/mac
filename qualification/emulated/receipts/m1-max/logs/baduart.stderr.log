@@ -1,0 +1,3 @@
+warning: not an MH_FILESET kernelcache
+warning: couldn't find img4 kext
+qemu-system-aarch64: terminating on signal 15 from pid 98860 (<unknown process>)

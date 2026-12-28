@@ -1,0 +1,1 @@
+error: device tree firmware-version doesn't match qemu-sptm, did you run dt_fixup on this device tree?

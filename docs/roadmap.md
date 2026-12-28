@@ -23,6 +23,8 @@ These immutable revisions are discovery snapshots, not an asserted coherent rele
 
 ## M0: headless BSP feasibility (first-class, not deferred)
 
+Status 2026-12-28: executed. Capability matrix, device inventory, recorded vendor attempts and next-investment decision: [m0-feasibility.md](m0-feasibility.md). Machine-readable receipts: `qualification/emulated/receipts/<host>/`. Coherent lock: `sources.lock`. Verdict: qemu-sptm `darwin` machine proven under TCG on Linux x86-64 and macOS arm64 for UART/AIC/timer/ADT contracts; HVF unsupported for this EL2 machine; Aura/Linux payloads blocked at the XNU-oriented loader (exact assertions in the matrix). No full-SoC investment recommended without a separate owner decision.
+
 Do not assume a full Apple SoC emulator is impossible. qemu-sptm has a Darwin machine, Apple CPU registers, SPRR/GXF, UART/FIQ and simplified AIC/AMCC/SEP models. darwin-vm reports M1 Mac mini T8103 root shell; no graphics/peripherals, no multicore in qemu-sptm README, no DART, no faithful PAC/lockdown. It is XNU-oriented and not established to run Aura/Linux. PureDarwin [T8103](https://puredarwin.org/handbook/targets/t8103-m1.html) reports an external emulator boot, not independently verified or assumed same implementation. Survey its emulator provenance and related iPhone/Apple QEMU forks; select reusable device models by real driver-contract fit and licensing, not README boot claims. Do not conflate QEMU virt/vmapple, Darling, and SoC models.
 
 Execute a bounded feasibility tranche (initially at most 10 engineering days; no open-ended fork):

@@ -1,0 +1,10 @@
+PASS replay-happy-path
+PASS replay-error-injection-propagates
+PASS replay-out-of-order-rejected
+PASS replay-args-mismatch-rejected
+PASS virtual-unknown-opcode-s-badcmd
+PASS replay-unknown-opcode-rejected
+PASS virtual-readback-fault-injection
+PASS wire-checksum
+PASS bounds-args-len
+passed=9 failed=0

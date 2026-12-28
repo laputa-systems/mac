@@ -1,0 +1,2 @@
+Assertion failed: !info->has_mte (../hw/arm/xnuboot_sptm.c: arm_load_xnu_nosptm: 469)
+Aborted

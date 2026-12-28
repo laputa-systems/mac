@@ -1,0 +1,17 @@
+M0-PAYLOAD-START
+cntfrq=24000000
+cnthvct_delta=390561
+M0-TIMER-TICK-PASS
+ba=0x804200000 virt=0xfffff00000000000 phys=0x800000000 dtp=0xfffff00004204000
+bootargs=m0=1 serial=0
+firmware=qemu-sptm
+adt_uart0_reg=0x210000
+M0-ADT-PASS
+aic_num_ints=0x1000 idle_iack=0x0
+M0-AIC-IDLE-PASS
+daif=0x300
+ctl=0x1 tval=0x124e2b
+M0-FIQ-EXC
+fiq_delta=3482463
+M0-FIQ-PASS
+M0-AIC-WAIT

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M0-PROXY-001",
+  "outcome": "pass_replay",
+  "backend": "replay",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "c15871b81cbd8278afdf3b7e32694d1a0a981e83d21a870b2673ad8eade7e1d5"
+  },
+  "started_utc": "2026-12-28T20:14:24Z",
+  "duration_s": 0.105,
+  "notes": "synthetic m1n1 proxy fixture v1; hardware traces blocked (no dedicated bare-metal M1 target)"
+}
