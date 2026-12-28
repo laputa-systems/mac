@@ -71,3 +71,35 @@ with the same environment to record hashes and the kernel log.
 Run `xsht test` from `bsp/kernel` for negative controls. This is a
 cross-build check. Native loading, GPU execution and binary reproducibility
 require separate evidence.
+
+## Verify the signed platform set and exercise the guest loader
+
+Use the environment and trusted ARM64 seed from
+[the 16 KiB check](virtual-page-size.md), plus OpenSSL with CMS support.
+Run from the mac checkout on Linux. Allow each guest 180 seconds.
+
+```sh
+agent-admit --class qualification --memory-max 2G -- \
+  xsh qualification/virtual/run-modules.xsh -- \
+  .work/tmp/artifacts/kernel-dist.tar.xz "$XSH_MODULE_PATH/.out/seed/aarch64"
+agent-admit --class qualification --memory-max 2G -- \
+  xsh qualification/virtual/run-modules.xsh -- \
+  .work/tmp/artifacts/kernel-dist.tar.xz "$XSH_MODULE_PATH/.out/seed/aarch64" \
+  --build .work/tmp/m2-bsp/kernel
+```
+
+The first invocation boots the locked distribution and the second uses
+the trusted local build. The local signer differs from the distribution
+signer. Each certificate must occur in its corresponding Image. OpenSSL
+verifies the detached signature on both AGX drivers, DCP, NVMe, Wi-Fi,
+SPI HID, audio and APFS. An altered AGX object must fail verification.
+This checks matching build artifacts. The caller still needs a trusted
+archive or build directory.
+
+On Threadripper both guests reported signature enforcement enabled and
+19 live modules in /proc/modules. The guest loads DCP, NVMe, Wi-Fi,
+SPI HID, audio, APFS and their dependencies. The two AGX dependency
+lists include macsmc-hwmon and apple-soc-cpufreq. The latter explicitly
+returns ENODEV without an apple,arm-platform device tree. The guest
+requires that refusal on virt. Neither GPU module is counted as loaded.
+Driver registration alone gives no device or rendering evidence.
