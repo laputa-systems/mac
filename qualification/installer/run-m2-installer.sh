@@ -1,13 +1,14 @@
 #!/bin/sh
 set -eu
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 PY=${PYTHON:-python3}
 WORK=${WORK:-"$ROOT/.work/tmp/m2-installer"}
 RECEIPTS=${RECEIPTS:-"$ROOT/.work/tmp/m0/receipts"}
 
 mkdir -p "$WORK" "$RECEIPTS"
-export M0_RECEIPT_STARTED_EPOCH=$(date +%s)
+M0_RECEIPT_STARTED_EPOCH=$(date +%s)
+export M0_RECEIPT_STARTED_EPOCH
 
 LOG="$WORK/installer-tests.log"
 set +e
@@ -17,7 +18,7 @@ set -e
 
 write_case() {
     case_id=$1
-    if grep -q "^PASS $case_id" "$LOG"; then
+    if grep -q "^PASS $case_id-" "$LOG" && ! grep -q "^FAIL $case_id-" "$LOG"; then
         outcome=pass_build
         notes="fixture GPT installer contract passed on host"
     else
@@ -39,6 +40,12 @@ write_case M2-INST-006
 write_case M2-INST-007
 write_case M2-INST-008
 write_case M2-INST-009
+write_case M2-INST-010
+write_case M2-INST-011
+write_case M2-INST-012
+write_case M2-INST-013
+write_case M2-INST-014
+write_case M2-INST-015
 
 echo "run-m2-installer: test rc=$TEST_RC receipts in $RECEIPTS"
 exit "$TEST_RC"
