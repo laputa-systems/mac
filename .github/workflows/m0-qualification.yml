@@ -20,7 +20,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Replay harness tests
         run: python3 qualification/replay/run_tests.py
+      - name: Installer fixture tests
+        run: python3 installer/run_tests.py
       - name: Python syntax
-        run: python3 -m py_compile qualification/emulated/tools/*.py qualification/replay/*.py tools/*.py
+        run: python3 -m py_compile qualification/emulated/tools/*.py qualification/replay/*.py tools/*.py installer/*.py bsp/*.py bsp/firmware/*.py qualification/virtual/*.py
       - name: Shell syntax
-        run: sh -n qualification/emulated/run-m0.sh && sh -n qualification/emulated/run-m0.1.sh && sh -n qualification/emulated/run-mesa.sh && sh -n qualification/replay/run-m0-replay.sh
+        run: sh -n qualification/emulated/run-m0.sh && sh -n qualification/emulated/run-m0.1.sh && sh -n qualification/emulated/run-mesa.sh && sh -n qualification/replay/run-m0-replay.sh && sh -n bsp/aura/build.sh && sh -n bsp/u-boot/build.sh && sh -n bsp/kernel/build.sh && sh -n qualification/bsp/run-m2-bsp.sh && sh -n qualification/installer/run-m2-installer.sh && sh -n qualification/virtual/run-m1-plan.sh
