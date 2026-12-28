@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M2-INST-013",
+  "outcome": "pass_build",
+  "backend": "fixture-gpt",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "94b8ff9b47489cb056b2d51402e537fec41922dc5dc2b39d278480eea5bbad3a"
+  },
+  "started_utc": "2026-12-28T23:30:01Z",
+  "duration_s": 17.375,
+  "notes": "fixture GPT installer contract passed on host"
+}

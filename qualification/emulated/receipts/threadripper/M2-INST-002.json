@@ -14,9 +14,9 @@
     "qemu_sha256": null,
     "bootkc_sha256": null,
     "dtree_sha256": null,
-    "log_sha256": "4b52ac70981c2cc95d2f037195640ad24d94f20c2b129539e1457bb82e24cf5a"
+    "log_sha256": "94b8ff9b47489cb056b2d51402e537fec41922dc5dc2b39d278480eea5bbad3a"
   },
-  "started_utc": "2026-12-28T22:42:11Z",
-  "duration_s": 1.465,
+  "started_utc": "2026-12-28T23:30:01Z",
+  "duration_s": 10.399,
   "notes": "fixture GPT installer contract passed on host"
 }
