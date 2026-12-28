@@ -59,3 +59,5 @@ Canonical test IDs freeze at each epoch; per-case receipt includes exact source 
 Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/, bsp/{aura,u-boot,kernel,mesa,firmware}/, devices/j313/, profiles/, installer/, qualification/{virtual,emulated,replay,darwin,hardware}/, fixtures/, build.xsh, CI. Add only as implemented; no empty scaffolding for its own sake.
 
 Immediate next: M0 emulator feasibility and ARM64 desktop vertical slice in parallel; B/C/D/E/F begin independent ready work. No physical purchase prerequisite for M0–M2, no hardware claims until M3–M5.
+
+Status: M0 complete (docs/m0-feasibility.md); M0.1 trampoline experiment complete — kernel entry reached under qemu-sptm with zero QEMU patches, blocked at `__pi_early_map_kernel` idmap memset fetch; see docs/m0-1-trampoline.md for evidence and investment decision. Mesa drm-shim musl patch passes its kick test (M0-MESA-001 pass_build). Hosted CI lane added (.github/workflows/m0-qualification.yml).
