@@ -1,0 +1,52 @@
+# Aurora Mesa host qualification
+
+On Alpine Linux, place the `mesa-aurora` source archive from `sources.lock`
+at `.work/tmp/artifacts/mesa.tar.gz` or set `MESA_ARCHIVE` to its path.
+The runner verifies the SHA-256 before unpacking a fresh tree and applying
+`patches/mesa-drm-shim-musl.patch`. It rejects the former `MESA_DIR` override
+because a prepared tree can contain unrecorded changes. Use `MESA_LIBC=glibc`
+to omit the musl patch on glibc hosts.
+
+Use Python Meson, Ninja, jaq, Kache and the build dependencies for Aurora
+Gallium, including Mako, packaging, libdrm, SPIRV-Tools, LLVM and the LLVM
+SPIR-V translator. Mesa builds its own OpenCL compiler for libagx. Install
+Clang's C++ development headers as well as its resource headers and shared
+library, matching the LLVM selected by `llvm-config`. A successful Meson
+configure alone does not verify these headers.
+
+```sh
+CC=clang CXX=clang++ MESON=/usr/bin/meson NINJA=/usr/bin/ninja PYTHON=/usr/bin/python3 \
+    sh qualification/emulated/run-mesa.sh
+```
+
+Use Clang 23.1.8 for the qualified musl build. With the same pinned donor
+and Meson optimization level, GCC 15.2.0 fails half-precision packing and
+texture publication fusion checks. The runner respects the caller's
+compiler choice and reports those failures.
+
+The runner checks the Kache daemon connection and wraps the C and C++
+compilers. Set `CC` and `CXX` to unwrapped compilers if needed. The two
+GCC options `-fzero-init-padding-bits=unions` and `-flifetime-dse=1` affect
+code generation. The runner allows those exact spellings as cache key inputs
+until Kache classifies both directly.
+
+Ninja builds the selected targets and Meson runs their donor tests.
+The runner gives each test five times its donor wall-clock limit so the
+full unit suite can finish on shared hosts. A skipped or missing Meson
+test fails its receipt. Any failed receipt makes the runner exit nonzero.
+Inspect `mesa-build.log` and `receipts/` under `M0_WORK` (default
+`.work/tmp/m0`). Raw Meson test logs include the host environment and must
+stay private.
+
+* `M0-MESA-001` runs `asahi-aurora-kick-0x3` with the no-op DRM shim preloaded.
+* `M0-MESA-002` runs `agx3_compile_fail_closed`,
+  `agx3_graphics_compile` and `agx3_graphics_program` directly on the host.
+  These cover compute emission and rejection paths, vertex and fragment
+  compilation from lowered NIR, and graphics program encoding.
+* `M0-MESA-003` runs the donor's `agx_tests` GoogleTest binary without a
+  filter. Inspect `mesa-build/agx_tests.xml` for individual failures and
+  skips. The optional `NativeFMA.ExactDyadicOracle` case needs an external
+  `AGX_FMA_RTE_CASES` file that the locked archive does not include.
+
+These receipts describe host builds and tests. They do not establish rendered
+pixels, kernel DRM operation, shader-db coverage or Apple hardware behavior.
