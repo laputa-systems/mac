@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "M0.1-004",
+  "outcome": "failed",
+  "backend": "tcg",
+  "machine": "darwin",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": "d95566cb3a686e8e34d5b035c2c76e9946413b56cc5fdf84aea5bcdfeb998cc2",
+    "bootkc_sha256": "9c0aeb44b5b96c9bccea2bd9ebc73211a6cac1f89e5a649969122d32733ff152",
+    "dtree_sha256": "761171bf59686a3c38441a247fcd9bda43c930bcde1d4c93af8a36e8ec4f22a9",
+    "log_sha256": "d12c6d1faa4d554a068ea8195e9d23f6ea441150b4373af9747974e297d8cc73"
+  },
+  "started_utc": "2026-12-28T22:00:51Z",
+  "duration_s": 425.529,
+  "notes": "arch timer clocksource switched; timer interrupt path exercised at least to clockevents registration"
+}

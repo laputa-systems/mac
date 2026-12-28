@@ -2,7 +2,9 @@ import struct
 import sys
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
-from m0_config import CONFIG
+from m0_config import get_config, profile_from_argv
+
+CONFIG = get_config(profile_from_argv(sys.argv))
 
 MH_MAGIC_64 = 0xFEEDFACF
 CPU_TYPE_ARM64 = 0x0100000C
@@ -61,7 +63,14 @@ def build(flat, entry_offset):
 
 
 if __name__ == "__main__":
-    flat_path, entry_offset, out_path = sys.argv[1], int(sys.argv[2], 0), sys.argv[3]
+    pos = []
+    it = iter(sys.argv[1:])
+    for arg in it:
+        if arg == "--profile":
+            next(it)
+        elif not arg.startswith("--"):
+            pos.append(arg)
+    flat_path, entry_offset, out_path = pos[0], int(pos[1], 0), pos[2]
     with open(flat_path, "rb") as f:
         flat = f.read()
     data = build(flat, entry_offset)

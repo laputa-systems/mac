@@ -2,7 +2,9 @@ import struct
 import sys
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
-from m0_config import CONFIG, MEMORY_MAP_PROPS
+from m0_config import MEMORY_MAP_PROPS, get_config, profile_from_argv
+
+CONFIG = get_config(profile_from_argv(sys.argv))
 
 
 def prop(name, data):
@@ -82,8 +84,15 @@ def build(firmware_version=None):
 
 
 if __name__ == "__main__":
-    out_path = sys.argv[1]
-    fw = sys.argv[2] if len(sys.argv) > 2 else None
+    pos = []
+    it = iter(sys.argv[1:])
+    for arg in it:
+        if arg == "--profile":
+            next(it)
+        elif not arg.startswith("--"):
+            pos.append(arg)
+    out_path = pos[0]
+    fw = pos[1] if len(pos) > 1 else None
     data = build(fw)
     with open(out_path, "wb") as f:
         f.write(data)

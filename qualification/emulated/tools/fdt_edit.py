@@ -1,0 +1,177 @@
+import struct
+import sys
+
+FDT_MAGIC = 0xD00DFEED
+FDT_BEGIN_NODE = 1
+FDT_END_NODE = 2
+FDT_PROP = 3
+FDT_NOP = 4
+FDT_END = 9
+
+
+class Node:
+    def __init__(self, name):
+        self.name = name
+        self.props = []
+        self.children = []
+
+    def set_prop(self, name, value):
+        for i, (n, _v) in enumerate(self.props):
+            if n == name:
+                self.props[i] = (name, value)
+                return
+        self.props.append((name, value))
+
+    def find(self, path):
+        node = self
+        for part in path.strip("/").split("/"):
+            if not part:
+                continue
+            for child in node.children:
+                if child.name == part:
+                    node = child
+                    break
+            else:
+                raise KeyError(path)
+        return node
+
+
+def parse(data):
+    if struct.unpack_from(">I", data, 0)[0] != FDT_MAGIC:
+        raise ValueError("bad FDT magic")
+    (_magic, _total, off_struct, off_strings, off_memrsv, _ver, _last, boot_cpu, size_strings, size_struct) = struct.unpack_from(
+        ">IIIIIIIIII", data, 0
+    )
+    memrsv = []
+    off = off_memrsv
+    while True:
+        addr, size = struct.unpack_from(">QQ", data, off)
+        off += 16
+        if addr == 0 and size == 0:
+            break
+        memrsv.append((addr, size))
+    strtab = data[off_strings : off_strings + size_strings]
+
+    def getstr(n):
+        end = strtab.index(b"\0", n)
+        return strtab[n:end].decode()
+
+    root = None
+    stack = []
+    off = off_struct
+    end_struct = off_struct + size_struct
+    while off < end_struct:
+        tok = struct.unpack_from(">I", data, off)[0]
+        off += 4
+        if tok == FDT_BEGIN_NODE:
+            stop = data.index(b"\0", off)
+            name = data[off:stop].decode()
+            off = (stop + 4) & ~3
+            node = Node(name)
+            if stack:
+                stack[-1].children.append(node)
+            else:
+                root = node
+            stack.append(node)
+        elif tok == FDT_END_NODE:
+            stack.pop()
+        elif tok == FDT_PROP:
+            length, nameoff = struct.unpack_from(">II", data, off)
+            off += 8
+            value = data[off : off + length]
+            off += (length + 3) & ~3
+            stack[-1].props.append((getstr(nameoff), value))
+        elif tok == FDT_NOP:
+            continue
+        elif tok == FDT_END:
+            break
+        else:
+            raise ValueError(f"bad FDT token {tok}")
+    return root, memrsv, boot_cpu
+
+
+def serialize(root, memrsv, boot_cpu):
+    strings = {}
+    string_blob = bytearray()
+
+    def stroff(name):
+        if name not in strings:
+            strings[name] = len(string_blob)
+            string_blob.extend(name.encode() + b"\0")
+        return strings[name]
+
+    struct_blob = bytearray()
+
+    def emit(node):
+        struct_blob.extend(struct.pack(">I", FDT_BEGIN_NODE))
+        name_b = node.name.encode() + b"\0"
+        struct_blob.extend(name_b)
+        while len(struct_blob) % 4:
+            struct_blob.append(0)
+        for pname, value in node.props:
+            struct_blob.extend(struct.pack(">III", FDT_PROP, len(value), stroff(pname)))
+            struct_blob.extend(value)
+            while len(struct_blob) % 4:
+                struct_blob.append(0)
+        for child in node.children:
+            emit(child)
+        struct_blob.extend(struct.pack(">I", FDT_END_NODE))
+
+    emit(root)
+    struct_blob.extend(struct.pack(">I", FDT_END))
+
+    header_size = 40
+    memrsv_size = (len(memrsv) + 1) * 16
+    off_memrsv = header_size
+    off_struct = off_memrsv + memrsv_size
+    off_strings = off_struct + len(struct_blob)
+    total = off_strings + len(string_blob)
+    header = struct.pack(
+        ">IIIIIIIIII",
+        FDT_MAGIC,
+        total,
+        off_struct,
+        off_strings,
+        off_memrsv,
+        17,
+        16,
+        boot_cpu,
+        len(string_blob),
+        len(struct_blob),
+    )
+    out = bytearray(header)
+    for addr, size in memrsv:
+        out.extend(struct.pack(">QQ", addr, size))
+    out.extend(struct.pack(">QQ", 0, 0))
+    out.extend(struct_blob)
+    out.extend(string_blob)
+    assert len(out) == total
+    return bytes(out)
+
+
+def main():
+    dtb_path, out_path = sys.argv[1], sys.argv[2]
+    bootargs = sys.argv[3]
+    initrd_start = int(sys.argv[4], 0)
+    initrd_size = int(sys.argv[5], 0)
+    with open(dtb_path, "rb") as f:
+        data = f.read()
+    root, memrsv, boot_cpu = parse(data)
+    chosen = root.find("/chosen")
+    chosen.set_prop("bootargs", bootargs.encode() + b"\0")
+    chosen.set_prop("linux,initrd-start", struct.pack(">Q", initrd_start))
+    chosen.set_prop("linux,initrd-end", struct.pack(">Q", initrd_start + initrd_size))
+    out = serialize(root, memrsv, boot_cpu)
+    bad_path = None
+    if len(sys.argv) > 6 and sys.argv[6] == "--corrupt-magic":
+        bad = bytearray(out)
+        bad[0:4] = b"\0\0\0\0"
+        out = bytes(bad)
+        bad_path = out_path
+    with open(out_path, "wb") as f:
+        f.write(out)
+    print(f"fdt {len(data)} -> {len(out)} bytes (bootargs={bootargs!r} initrd={initrd_start:#x}+{initrd_size:#x}) -> {out_path}")
+
+
+if __name__ == "__main__":
+    main()

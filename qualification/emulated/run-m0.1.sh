@@ -1,0 +1,228 @@
+#!/bin/sh
+set -u
+export PATH="$HOME/.local/bin:/usr/sbin:/sbin:$PATH"
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+TOOLS="$ROOT/qualification/emulated/tools"
+TRAMP_SRC="$ROOT/qualification/emulated/linux-trampoline"
+PAYLOAD_SRC="$ROOT/qualification/emulated/payload"
+WORK=${M0_WORK:-"$ROOT/.work/tmp/m0"}
+BUILD="$WORK/m01"
+RECEIPTS=${M0_RECEIPTS:-"$WORK/receipts"}
+QEMU=${QEMU_SPTM:-"$ROOT/.work/src/qemu-sptm/build/qemu-system-aarch64"}
+ACCEL=${M0_ACCEL:-tcg}
+LINUX_IMAGE=${LINUX_IMAGE:-"$ROOT/.work/tmp/artifacts/Image"}
+LINUX_DTB=${LINUX_DTB:-"$ROOT/.work/tmp/artifacts/t8103-j274.dtb"}
+KERN_PHYS=0x800000000
+FDT_PHYS=0x801000000
+INITRD_PHYS=0x802000000
+mkdir -p "$BUILD" "$RECEIPTS"
+
+die() {
+    echo "run-m0.1: $*" >&2
+    exit 1
+}
+
+CC=${CC:-clang}
+PY=${PYTHON:-python3}
+LOAD_PHYS=$("$PY" "$TOOLS/m0_config.py" --profile linux --load-phys) || die "cannot compute load phys"
+command -v "$CC" >/dev/null 2>&1 || die "clang not found"
+command -v "$PY" >/dev/null 2>&1 || die "python3 not found"
+
+write_receipt() {
+    id=$1
+    outcome=$2
+    bootkc=$3
+    dtree=$4
+    log=$5
+    notes=$6
+    M0_RECEIPT_STARTED_EPOCH=${M0_CASE_STARTED:-} "$PY" "$TOOLS/receipt.py" \
+        "id=$id" "outcome=$outcome" "backend=$ACCEL" \
+        "qemu=$QEMU" "bootkc=$bootkc" "dtree=$dtree" "log=$log" \
+        "notes=$notes" "out=$RECEIPTS/$id.json" >/dev/null
+    echo "receipt $id $outcome ($RECEIPTS/$id.json)"
+}
+
+has_token() {
+    [ -f "$1" ] && grep -F -q "$2" "$1" 2>/dev/null
+}
+
+has_token_i() {
+    [ -f "$1" ] && grep -F -i -q "$2" "$1" 2>/dev/null
+}
+
+poll_token() {
+    log=$1
+    token=$2
+    timeout_s=$3
+    deadline=$(( $(date +%s) + timeout_s ))
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+        if [ -f "$log" ] && grep -F -q "$token" "$log" 2>/dev/null; then
+            return 0
+        fi
+        [ -n "$QPID" ] && kill -0 "$QPID" 2>/dev/null || return 1
+        sleep 2
+    done
+    [ -f "$log" ] && grep -F -q "$token" "$log" 2>/dev/null
+}
+
+QPID=""
+stop_qemu() {
+    if [ -n "$QPID" ]; then
+        kill "$QPID" 2>/dev/null
+        wait "$QPID" 2>/dev/null
+        QPID=""
+    fi
+}
+trap stop_qemu EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+start_qemu() {
+    bootkc=$1
+    log=$2
+    errlog=$3
+    rm -f "$log"
+    "$QEMU" \
+        -machine "darwin,bootkc=$bootkc,dtree=$BUILD/linux.adt,tc=$WORK/tc.bin,ramdisk=$WORK/ramdisk.bin,args=m01=1 serial=0" \
+        -accel "$ACCEL" -display none \
+        -serial "file:$log" \
+        -chardev null,id=z0 -serial chardev:z0 \
+        -chardev null,id=z1 -serial chardev:z1 \
+        -chardev null,id=z2 -serial chardev:z2 \
+        -chardev null,id=z3 -serial chardev:z3 \
+        >"$errlog" 2>&1 &
+    QPID=$!
+}
+
+echo "run-m0.1: host=$(uname -srm) accel=$ACCEL qemu=$QEMU image=$LINUX_IMAGE dtb=$LINUX_DTB"
+
+if [ ! -x "$QEMU" ]; then
+    M0_CASE_STARTED=$(date +%s)
+    write_receipt M0.1-001 blocked "" "" "" "qemu-sptm binary missing; build per docs/m0-feasibility.md"
+    exit 1
+fi
+if [ ! -f "$LINUX_IMAGE" ] || [ ! -f "$LINUX_DTB" ]; then
+    M0_CASE_STARTED=$(date +%s)
+    write_receipt M0.1-001 blocked "" "" "" "LINUX_IMAGE/LINUX_DTB missing; extract kernel-dist payload tarball per sources.lock"
+    exit 1
+fi
+
+"$PY" "$TOOLS/m0_config.py" --profile linux --header "$BUILD/m0_config.h" >/dev/null
+"$PY" "$TOOLS/make_adt.py" "$BUILD/linux.adt" --profile linux >/dev/null
+head -c 4096 /dev/zero >"$WORK/tc.bin"
+head -c 4096 /dev/zero >"$WORK/ramdisk.bin"
+
+common="-ffreestanding -fno-stack-protector -fno-pic -fno-builtin -fno-asynchronous-unwind-tables -O2 -I$BUILD"
+if [ "$(uname -s)" = "Darwin" ]; then
+    # shellcheck disable=SC2086
+    "$CC" -target arm64-apple-macosx $common \
+        -nostdlib -Wl,-e,_start -Wl,-static -Wl,-segaddr,__TEXT,"$LOAD_PHYS" \
+        "$PAYLOAD_SRC/payload.S" "$TRAMP_SRC/payload_trampoline.c" \
+        -o "$BUILD/trampoline.bin" || die "trampoline link failed"
+    # shellcheck disable=SC2086
+    "$CC" -target arm64-apple-macosx $common \
+        -nostdlib -Wl,-e,_start -Wl,-static -Wl,-segaddr,__TEXT,0x200000 \
+        "$TRAMP_SRC/init.S" \
+        -o "$BUILD/init.macho" || die "init link failed"
+    cp "$BUILD/init.macho" "$BUILD/init.linked"
+else
+    # shellcheck disable=SC2086
+    "$CC" -target aarch64-none-elf $common \
+        -nostdlib -static -Wl,-Ttext="$LOAD_PHYS" -Wl,-e,_start \
+        "$PAYLOAD_SRC/payload.S" "$TRAMP_SRC/payload_trampoline.c" \
+        -o "$BUILD/trampoline.elf" || die "trampoline link failed"
+    cp "$BUILD/trampoline.elf" "$BUILD/trampoline.bin"
+    # shellcheck disable=SC2086
+    "$CC" -target aarch64-none-elf $common \
+        -nostdlib -static -Wl,-Ttext=0x200000 -Wl,-e,_start \
+        "$TRAMP_SRC/init.S" \
+        -o "$BUILD/init.elf" || die "init link failed"
+    cp "$BUILD/init.elf" "$BUILD/init.linked"
+fi
+
+init_entry=$("$PY" "$TOOLS/extract_flat.py" "$BUILD/init.linked" "$BUILD/init.flat") || die "init extract failed"
+"$PY" "$TOOLS/make_elf.py" "$BUILD/init.flat" "$init_entry" 0x200000 "$BUILD/init" >/dev/null
+"$PY" "$TOOLS/cpio_newc.py" "$BUILD/init" "$BUILD/initrd.cpio" >/dev/null
+INITRD_SIZE=$(wc -c <"$BUILD/initrd.cpio" | tr -d ' ')
+ENTRY_OFF=$("$PY" "$TOOLS/image_entry.py" "$LINUX_IMAGE") || die "cannot parse kernel entry offset"
+BOOTARGS="console=ttySAC0,115200n8 earlycon loglevel=7"
+"$PY" "$TOOLS/fdt_edit.py" "$LINUX_DTB" "$BUILD/edited.dtb" "$BOOTARGS" "$INITRD_PHYS" "$INITRD_SIZE" >/dev/null
+"$PY" "$TOOLS/fdt_edit.py" "$LINUX_DTB" "$BUILD/corrupt.dtb" "$BOOTARGS" "$INITRD_PHYS" "$INITRD_SIZE" --corrupt-magic >/dev/null
+
+tramp_entry=$("$PY" "$TOOLS/extract_flat.py" "$BUILD/trampoline.bin" "$BUILD/trampoline.flat") || die "trampoline extract failed"
+"$PY" "$TOOLS/pack_trampoline.py" "$LINUX_IMAGE" "$BUILD/edited.dtb" "$BUILD/initrd.cpio" \
+    "$KERN_PHYS" "$FDT_PHYS" "$INITRD_PHYS" "$ENTRY_OFF" "$BUILD/blob.flat" >/dev/null \
+    || die "pack trampoline failed"
+"$PY" "$TOOLS/make_macho_trampoline.py" "$BUILD/trampoline.flat" "$tramp_entry" "$BUILD/blob.flat" "$BUILD/bootkc-trampoline.macho" >/dev/null \
+    || die "wrap macho failed"
+"$PY" "$TOOLS/pack_trampoline.py" "$LINUX_IMAGE" "$BUILD/corrupt.dtb" "$BUILD/initrd.cpio" \
+    "$KERN_PHYS" "$FDT_PHYS" "$INITRD_PHYS" "$ENTRY_OFF" "$BUILD/blob-corrupt.flat" >/dev/null \
+    || die "pack corrupt trampoline failed"
+"$PY" "$TOOLS/make_macho_trampoline.py" "$BUILD/trampoline.flat" "$tramp_entry" "$BUILD/blob-corrupt.flat" "$BUILD/bootkc-corrupt.macho" >/dev/null \
+    || die "wrap corrupt macho failed"
+
+M0_CASE_STARTED=$(date +%s)
+LOG="$BUILD/linux.uart0.log"
+start_qemu "$BUILD/bootkc-trampoline.macho" "$LOG" "$BUILD/linux.stderr.log"
+poll_token "$LOG" "M0.1-TRAMP-JUMP" 60 || true
+poll_token "$LOG" "Linux version" 240 || true
+poll_token "$LOG" "M0.1-INIT-PASS" 180 || true
+stop_qemu
+
+if has_token "$LOG" "M0.1-TRAMP-JUMP" && has_token "$LOG" "Linux version"; then
+    OUT1=pass_emulated
+else
+    OUT1=failed
+fi
+write_receipt M0.1-001 "$OUT1" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "trampoline copied unmodified Aurora Image+edited FDT+minimal initramfs and jumped to native kernel entry; Linux banner observed"
+
+if has_token "$LOG" "ttySAC"; then
+    OUT2=pass_emulated
+else
+    OUT2=failed
+fi
+write_receipt M0.1-002 "$OUT2" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "kernel console via apple,s5l-uart at DTB serial0 address; ttySAC probe line observed"
+
+if has_token "$LOG" "Initialized with" || has_token "$LOG" "AIC: "; then
+    OUT3=pass_emulated
+else
+    OUT3=failed
+fi
+write_receipt M0.1-003 "$OUT3" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "kernel AIC irqchip initialized against modeled AIC at DTB address"
+
+if has_token "$LOG" "Switching to clocksource"; then
+    OUT4=pass_emulated
+else
+    OUT4=failed
+fi
+write_receipt M0.1-004 "$OUT4" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "arch timer clocksource switched; timer interrupt path exercised at least to clockevents registration"
+
+if has_token "$LOG" "M0.1-INIT-PASS"; then
+    OUT5=pass_emulated
+else
+    OUT5=failed
+fi
+write_receipt M0.1-005 "$OUT5" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "minimal initramfs /init executed and wrote sentinel to console"
+
+M0_CASE_STARTED=$(date +%s)
+LOG="$BUILD/corrupt.uart0.log"
+start_qemu "$BUILD/bootkc-corrupt.macho" "$LOG" "$BUILD/corrupt.stderr.log"
+poll_token "$LOG" "M0.1-TRAMP-JUMP" 60 || true
+deadline=$(( $(date +%s) + 45 ))
+while [ "$(date +%s)" -lt "$deadline" ]; do
+    if has_token "$LOG" "Linux version"; then
+        break
+    fi
+    sleep 2
+done
+if has_token "$LOG" "Linux version"; then
+    OUT6=failed
+else
+    OUT6=pass_emulated
+fi
+stop_qemu
+write_receipt M0.1-006 "$OUT6" "$BUILD/bootkc-corrupt.macho" "$BUILD/linux.adt" "$LOG" "negative control: corrupted FDT magic must not produce kernel banner"
+
+echo "run-m0.1: done; receipts in $RECEIPTS"
+ls "$RECEIPTS"/M0.1-*.json 2>/dev/null
