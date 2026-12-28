@@ -1,6 +1,6 @@
 use hosted
 
-type Stats = {eligible: Int}
+type Stats = {local_hits: Int, misses: Int, errors: Int}
 
 proc emulated(tmp: Path, arch: Str, jobs: Str) {
   let archive_file = tmp / "qemu.tar.gz"
@@ -24,15 +24,15 @@ proc emulated(tmp: Path, arch: Str, jobs: Str) {
   }
 }
 
-proc eligible() -> Result[Int] {
+proc counters() -> Result[Stats] {
   let stats = run.text kache stats --json
-  json.decode(stats)?.require(Stats)?.eligible
+  json.decode(stats)?.require()?
 }
 
 proc bsp(tmp: Path, arch: Str) {
   let toolchain = e"RUSTUP_TOOLCHAIN"?
   run rustup toolchain install $toolchain --profile minimal --target aarch64-unknown-none-softfloat
-  let before = eligible()?
+  let before = counters()?
   run sh qualification/bsp/run-m2-bsp.sh
   let result = hosted.bsp(tmp, arch)
   if result is Err(_) {
@@ -42,9 +42,12 @@ proc bsp(tmp: Path, arch: Str) {
     }
   }
   result?
-  let after = eligible()?
-  print f"Kache eligible compilations {before} -> {after}"
-  guard after > before else { fail "no eligible Kache compilations during BSP build" }
+  let after = counters()?
+  let hits = after.local_hits - before.local_hits
+  let misses = after.misses - before.misses
+  print f"Kache local hits {hits}, misses {misses}"
+  guard hits >= 0 and misses >= 0 and hits + misses > 0 else { fail "no Kache lookups during BSP build" }
+  guard after.errors == before.errors else { fail "Kache reported errors during BSP build" }
 }
 
 let tmp = fs.cwd()? / ".work/tmp"

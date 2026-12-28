@@ -1,4 +1,6 @@
 ##! Require evidence from the running host for the emulated and BSP cases.
+use qualification.virtual.signature
+
 type Host = {machine: Str, system: Str}
 type Receipt = {schema: Int, id: Str, outcome: Str, backend: Str, host: Host, machine: Str, artifacts: Map[Any]}
 type Lock = {entries: List[Any]}
@@ -44,9 +46,17 @@ export proc distribution(tmp: Path, boot: Bool) -> Result[Path, Error] {
   let file = tmp / "artifacts/kernel-dist.tar.xz"
   if boot { fetch(file, payload.url, payload.sha256) } else { verify(file, payload.sha256) }
   let base = fp"{payload.url}".name().replace(".tar.xz", with: "")
-  let second = if boot { "Image" } else { "dtb/apple/t8103-j313.dtb" }
+  let modules = "lib/modules/7.4.0-aurora26"
+  let drivers = [fp"{base}/{modules}/{driver}" for driver in signature.drivers]
+  let extra = if boot { [] } else {
+    [fp"{base}/dtb/apple/t8103-j313.dtb", fp"{base}/module-signing-cert.der", @drivers]
+  }
   let dest = tmp / "reference"
-  archive.extract(file, dest, .Tar, members: [fp"{base}/dtb/apple/t8103-j274.dtb", fp"{base}/{second}"], strip_components: 1)
+  archive.extract(file, dest, .Tar, members: [fp"{base}/dtb/apple/t8103-j274.dtb", fp"{base}/Image", @extra], strip_components: 1)
+  if !boot {
+    print "Checking signed reference modules in the locked Aurora distribution"
+    signature.platform(dest / "Image", dest / "module-signing-cert.der", dest / modules)
+  }
   dest
 }
 

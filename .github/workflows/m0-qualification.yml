@@ -41,6 +41,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
+      XSH_MODULE_PATH: ${{ github.workspace }}
       SUITE: ${{ matrix.suite }}
     permissions:
       contents: read
@@ -58,9 +59,11 @@ jobs:
             .github
           persist-credentials: false
       - name: Hosted qualification gate tests
-        env:
-          XSH_MODULE_PATH: ${{ github.workspace }}
         run: .work/stuff/fleet/xsht test tests/hosted_test.xsh
+      - name: Reject kernel configuration drift and stale artifacts
+        if: matrix.suite == 'bsp'
+        working-directory: bsp/kernel
+        run: ../../.work/stuff/fleet/xsht test
       - run: sudo apt-get update
       - if: matrix.suite == 'emulated'
         run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 libglib2.0-dev ninja-build pkg-config python3-venv python3-pip python3-setuptools python3-wheel zlib1g-dev
@@ -76,7 +79,7 @@ jobs:
         env:
           PIP_NO_INDEX: '1'
         run: .work/stuff/fleet/xsh qualification/ci/qualify.xsh
-      - name: Build and verify Aura, U-Boot and Apple DTBs
+      - name: Build Aura, U-Boot and Apple DTBs and verify signed donor modules
         if: matrix.suite == 'bsp'
         env:
           RUSTUP_TOOLCHAIN: nightly-2026-07-20
