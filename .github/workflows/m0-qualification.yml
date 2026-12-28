@@ -1,0 +1,26 @@
+name: m0-qualification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Replay harness tests
+        run: python3 qualification/replay/run_tests.py
+      - name: Python syntax
+        run: python3 -m py_compile qualification/emulated/tools/*.py qualification/replay/*.py tools/*.py
+      - name: Shell syntax
+        run: sh -n qualification/emulated/run-m0.sh && sh -n qualification/emulated/run-m0.1.sh && sh -n qualification/emulated/run-mesa.sh && sh -n qualification/replay/run-m0-replay.sh
