@@ -45,19 +45,26 @@ for dotentry in "$LAPUTA_ABS"/.[!.]*; do
         ln -s "$dotentry" "$STAGE/$name"
     fi
 done
-if [ -f "$LAPUTA_ABS/vmlib/vm.xsh" ]; then
-    ln -s "$LAPUTA_ABS/vmlib/vm.xsh" "$STAGE/vmlib/vm.xsh"
-fi
-if [ -f "$LAPUTA_ABS/vmlib/c_build.xsh" ]; then
-    ln -s "$LAPUTA_ABS/vmlib/c_build.xsh" "$STAGE/vmlib/c_build.xsh"
-fi
+for mod in vm.xsh c_build.xsh; do
+    if [ -f "$LAPUTA_ABS/vmlib/$mod" ]; then
+        ln -s "$LAPUTA_ABS/vmlib/$mod" "$STAGE/vmlib/$mod"
+    else
+        "$PY" "$ROOT/qualification/virtual/fetch_pinned_vmlib.py" \
+            "$LAPUTA_ABS/ci/vm-module.lock" "$STAGE/vmlib/$mod" "$mod"
+    fi
+done
 if [ ! -f "$LAPUTA_ABS/vmlib/confined_task.xsh" ]; then
-    cp "$BUILDLIB_ABS/src/buildlib/xsh/confined_task.xsh" "$STAGE/vmlib/confined_task.xsh"
-    EXPECTED=$(awk '$1 == "module" && $2 == "confined_task.xsh" { print $3 }' "$LAPUTA_ABS/ci/vm-module.lock")
-    ACTUAL=$(sha256sum "$STAGE/vmlib/confined_task.xsh" | cut -d' ' -f1)
-    if [ -n "$EXPECTED" ] && [ "$ACTUAL" != "$EXPECTED" ]; then
-        echo "confined_task.xsh sha256 mismatch: $ACTUAL != $EXPECTED" >&2
-        exit 1
+    if [ -f "$BUILDLIB_ABS/src/buildlib/xsh/confined_task.xsh" ]; then
+        cp "$BUILDLIB_ABS/src/buildlib/xsh/confined_task.xsh" "$STAGE/vmlib/confined_task.xsh"
+        EXPECTED=$(awk '$1 == "module" && $2 == "confined_task.xsh" { print $3 }' "$LAPUTA_ABS/ci/vm-module.lock")
+        ACTUAL=$(sha256sum "$STAGE/vmlib/confined_task.xsh" | cut -d' ' -f1)
+        if [ -n "$EXPECTED" ] && [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "confined_task.xsh sha256 mismatch: $ACTUAL != $EXPECTED" >&2
+            exit 1
+        fi
+    else
+        "$PY" "$ROOT/qualification/virtual/fetch_pinned_vmlib.py" \
+            "$LAPUTA_ABS/ci/vm-module.lock" "$STAGE/vmlib/confined_task.xsh"
     fi
 else
     ln -s "$LAPUTA_ABS/vmlib/confined_task.xsh" "$STAGE/vmlib/confined_task.xsh"
