@@ -17,6 +17,9 @@ XSH_ABS=$(CDPATH= cd -- "$XSH_ROOT" && pwd)
 BUILDLIB_ABS=$(CDPATH= cd -- "$BUILDLIB_ROOT" && pwd)
 XSH_BIN="$LAPUTA_ABS/.out/host/x86_64/xsh"
 if [ ! -x "$XSH_BIN" ]; then
+    XSH_BIN="$LAPUTA_ABS/.out/host/aarch64/xsh"
+fi
+if [ ! -x "$XSH_BIN" ]; then
     XSH_BIN="$LAPUTA_ABS/.out/host/arm64/xsh"
 fi
 if [ ! -x "$XSH_BIN" ]; then
