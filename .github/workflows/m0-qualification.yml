@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   replay:
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -17,7 +19,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Hosted qualification gate tests
+        run: python3 .github/test_qualify.py
       - name: Replay harness tests
         run: python3 qualification/replay/run_tests.py
       - name: Installer fixture tests
@@ -26,3 +32,35 @@ jobs:
         run: python3 -m py_compile qualification/emulated/tools/*.py qualification/replay/*.py tools/*.py installer/*.py bsp/*.py bsp/firmware/*.py qualification/virtual/*.py
       - name: Shell syntax
         run: sh -n qualification/emulated/run-m0.sh && sh -n qualification/emulated/run-m0.1.sh && sh -n qualification/emulated/run-mesa.sh && sh -n qualification/replay/run-m0-replay.sh && sh -n bsp/aura/build.sh && sh -n bsp/u-boot/build.sh && sh -n bsp/kernel/build.sh && sh -n qualification/bsp/run-m2-bsp.sh && sh -n qualification/installer/run-m2-installer.sh && sh -n qualification/virtual/run-m1-plan.sh
+
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        suite: [emulated, bsp]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      SUITE: ${{ matrix.suite }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update
+      - if: matrix.suite == 'emulated'
+        run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 libglib2.0-dev ninja-build pkg-config python3-venv python3-pip python3-setuptools python3-wheel zlib1g-dev
+      - if: matrix.suite == 'bsp'
+        run: sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 bc bison flex libssl-dev libelf-dev
+      - name: Exercise UART, ADT, timers, AIC and Aurora Linux boot under TCG
+        if: matrix.suite == 'emulated'
+        env:
+          PIP_NO_INDEX: '1'
+        run: python3 .github/qualify.py
+      - name: Build and verify Aura, U-Boot and Apple DTBs
+        if: matrix.suite == 'bsp'
+        env:
+          RUSTUP_TOOLCHAIN: nightly-2026-07-20
+        run: python3 .github/qualify.py
