@@ -84,3 +84,6 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: nightly-2026-07-20
         run: .work/stuff/fleet/xsh qualification/ci/qualify.xsh
+      - name: Verify all signed donor modules against the certificate in the Image
+        if: matrix.suite == 'bsp'
+        run: .work/stuff/fleet/xsh bsp/kernel/bundle.xsh -- .work/tmp/artifacts/kernel-dist.tar.xz
