@@ -64,6 +64,9 @@ jobs:
       - name: Reject changed source manifests, archives and members
         if: matrix.suite == 'bsp'
         run: .work/stuff/fleet/xsht test tests/sources_test.xsh
+      - name: Exercise J313 board, firmware and tether controls
+        if: matrix.suite == 'bsp'
+        run: PATH="$PWD/.work/stuff/fleet:$PATH" .work/stuff/fleet/xsht test tests/firmware_test.xsh tests/j313_test.xsh tests/tether_test.xsh
       - name: Reject kernel configuration drift and stale artifacts
         if: matrix.suite == 'bsp'
         working-directory: bsp/kernel
