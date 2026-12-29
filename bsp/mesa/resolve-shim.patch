@@ -1,0 +1,17 @@
+--- a/src/drm-shim/drm_shim.c
++++ b/src/drm-shim/drm_shim.c
+@@ -197,3 +197,3 @@
+ static void
+-get_function_pointers(void)
++resolve_function_pointers(void)
+ {
+@@ -241,2 +241,9 @@
++static void __attribute__((constructor))
++get_function_pointers(void)
++{
++   static once_flag once = ONCE_FLAG_INIT;
++   call_once(&once, resolve_function_pointers);
++}
++
+ bool
+ drm_shim_inited(void)
