@@ -238,3 +238,19 @@ terminal after logout. Remove that precaution only after the shipped
 XSH disables echo before showing the password prompt and passes this
 test without it. No account or service is installed in the generation.
 The shipped inittab still launches no serial login service.
+
+### Admit desktop and UART sessions
+
+Run one terminal guest at a time with the documented `agent-admit`
+memory limits. The two runners take the same nonblocking per-user lock
+at `~/.s/mac-session.lock` across worktrees before staging. Linux also
+requires one-minute load below `nproc`. This conservative admission
+rule rejects saturation before starting a deadline-sensitive session.
+The lock releases on process exit. Do not unlink a held lock.
+
+Keep resource refusals separate from guest failures. In particular,
+retain the concurrent scanner timeouts and the distributed kernel run
+that reached the Tinyland ready marker but missed the first frame under
+load. A quiet sample cannot guarantee that unrelated jobs stay idle.
+Keep the scanner and QMP deadlines unchanged and preserve the console,
+QEMU log and capture directory for each attempt.

@@ -1,3 +1,4 @@
+use admission
 use aurora
 use profiles.qemu-tinyland-ghostty as ghostty
 use profiles.qemu-tinyland-terminal as terminal
@@ -41,6 +42,7 @@ cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false, wor
   guard payload.is_empty() == seed.is_empty() and (build_dir.is_empty() or !payload.is_empty()) else {
     fail "Aurora requires both the locked payload and the ARM64 seed"
   }
+  let lock = admission.acquire()?
   let current = root / "current"
   let sums = (current / "SHA256SUMS").read_lines()?
   for file in ["build-plan.json", "generation.json", "disk.img", "vmlinuz"] {

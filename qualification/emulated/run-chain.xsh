@@ -1,5 +1,6 @@
 use qualification.ci.hosted
 use qualification.emulated.darwin
+use qualification.virtual.admission
 use qualification.virtual.signature
 
 type Report = {at_pagesz: Int, expected: Int, accepted: Bool}
@@ -84,6 +85,7 @@ cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Pa
   let modules = p"lib/modules/7.4.0-aurora26"
   let driver = modules / "kernel/drivers" / (if disk != null { "virtio/virtio_mmio.ko" } else { "block/loop.ko" })
   let terminal = terminal_root != "" or disk != null
+  let lock = if terminal { admission.acquire()? } else { null }
   if build_dir == "" {
     let drivers = if terminal { [fp"{base}/{driver}"] } else { [] }
     archive.extract(payload, kernel, .Tar, members: [fp"{base}/Image", fp"{base}/{board}", @drivers], strip_components: 1)
