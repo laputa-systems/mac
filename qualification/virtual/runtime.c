@@ -58,6 +58,8 @@ int main(void) {
                                  MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     assert(shared != MAP_FAILED);
     assert(!mprotect(shared + page, page, PROT_READ));
+    check_mapping(shared, "rw-s");
+    check_mapping(shared + page, "r--s");
     pid_t child = fork();
     assert(child >= 0);
     if (!child) {
