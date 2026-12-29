@@ -5,6 +5,7 @@ type Stats = {local_hits: Int, misses: Int, errors: Int}
 proc chain(tmp: Path, tree: Path, jobs: Str, baseline: Str) {
   let source = tree.strip_prefix(fs.cwd()?)?
   run git apply -p1 --directory=$source qualification/emulated/patches/t8103-dvfs.patch
+  run git apply -p1 --directory=$source qualification/emulated/patches/t8103-uart.patch
   run ninja -C $tree/build -j $jobs qemu-system-aarch64
   let qemu = tree / "build/qemu-system-aarch64"
   guard hosted.digest(qemu)? != baseline else { fail "DVFS rebuild reused the unpatched emulator" }

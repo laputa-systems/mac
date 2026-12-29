@@ -65,8 +65,10 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   are nonzero. The separate Aura handoff reaches Stage 1 payload
   discovery. Development and Stage 2 both stop on the ECPU P-state
   register. The opt-in [M0.2 chain](m0-2-chain.md) runs Stage 2 through
-  U-Boot to Aurora and XSH. Storage discovery and Stage 1 loading are
-  open. Keep device additions tied to an observed boot need.
+  U-Boot to Aurora and XSH. The immutable terminal root reaches the
+  xinit scanner and answers a fixed serial request via its initramfs
+  observer. Storage discovery, Stage 1 loading and an interactive
+  login remain open. Keep device additions tied to an observed boot need.
 - The [standalone ARM64 terminal](m1-m2.md) passes under
   HVF and TCG. Both Aurora kernels also pass the terminal on 16 KiB
   pages under TCG. Keep [the page-size negative control](virtual-page-size.md) and
@@ -84,7 +86,9 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
 - The [Mesa musl runner](../qualification/emulated/mesa.md) checks the
   shim and AGX3 compiler. GCC and Clang pass all 3,208 cases on x86_64
   with the scalar channel patch. Retest the unpatched donor with both
-  compilers before retiring the patch. Rendered AGX pixels remain open.
+  compilers before retiring the patch. The [ARM64 runtime](../bsp/mesa/README.md)
+  opens a GBM-backed GLES context with a test shim. Wayland packaging
+  and rendered AGX pixels remain open.
 - Keep the [installer](m1-m2.md) fixture-only. Verified terminal and
   kiosk images now exercise activation and fallback. APFS free-space discovery,
   disposable guest installation, recovery and native boot policy remain
