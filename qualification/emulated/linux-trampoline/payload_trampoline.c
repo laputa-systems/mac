@@ -140,24 +140,11 @@ __attribute__((noinline)) static void trampoline_main(void) {
         "mov x1, xzr\n"
         "mov x2, xzr\n"
         "mov x3, xzr\n"
-        "mov x4, xzr\n"
-        "movk x4, #0xfff4, lsl #48\n"
-        "msr s3_4_c1_c1_4, x4\n"
-        "msr s3_4_c1_c1_5, x4\n"
-        "msr s3_4_c3_c1_4, xzr\n"
-        "msr s3_4_c3_c1_5, xzr\n"
-        "msr s3_4_c1_c1_6, xzr\n"
-        "mov x4, #0xc000\n"
-        "msr s3_4_c1_c2_2, x4\n"
-        "msr elr_el2, %1\n"
-        "mov x4, sp\n"
-        "msr sp_el1, x4\n"
-        "mov x4, #0x3c5\n"
-        "msr spsr_el2, x4\n"
-        "eret\n"
+        "isb\n"
+        "br %1\n"
         :
         : "r"(fdt), "r"(entry)
-        : "x0", "x1", "x2", "x3", "x4");
+        : "x0", "x1", "x2", "x3", "memory");
     for (;;) {
         __asm__ volatile("wfi");
     }

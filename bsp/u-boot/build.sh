@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+kache --version
 PY=${PYTHON:-python3}
 JOBS=${JOBS:-16}
 SRC_ROOT=${SRC_ROOT:-"$ROOT/.work/src/bsp"}
@@ -28,8 +29,8 @@ if [ ! -d "$SRCDIR" ]; then
     tar xzf "$TARBALL" -C "$SRC_ROOT"
 fi
 
-printf '#!/bin/sh\nexec clang --target=aarch64-linux-gnu "$@"\n' > "$XCHAIN/aarch64-linux-gnu-gcc"
-printf '#!/bin/sh\nexec clang --target=aarch64-linux-gnu "$@"\n' > "$XCHAIN/aarch64-linux-gnu-cc"
+printf '#!/bin/sh\nexec kache clang --target=aarch64-linux-gnu "$@"\n' > "$XCHAIN/aarch64-linux-gnu-gcc"
+ln -sf aarch64-linux-gnu-gcc "$XCHAIN/aarch64-linux-gnu-cc"
 printf '#!/bin/sh\nexec clang --target=aarch64-linux-gnu -c "$@"\n' > "$XCHAIN/aarch64-linux-gnu-as"
 chmod +x "$XCHAIN/aarch64-linux-gnu-gcc" "$XCHAIN/aarch64-linux-gnu-cc" "$XCHAIN/aarch64-linux-gnu-as"
 find_llvm_tool() {
@@ -59,9 +60,10 @@ elif [ -e /usr/bin/ld.lld ]; then
 fi
 
 make -C "$SRCDIR" distclean >/dev/null 2>&1 || true
-PATH="$XCHAIN:$PATH" make -C "$SRCDIR" CROSS_COMPILE=aarch64-linux-gnu- apple_m1_defconfig
+PATH="$XCHAIN:$PATH" make -C "$SRCDIR" HOSTCC="kache cc" CROSS_COMPILE=aarch64-linux-gnu- apple_m1_defconfig
 scripts_config="$SRCDIR/scripts/config"
 "$scripts_config" --file "$SRCDIR/.config" --disable CONFIG_TOOLS_MKEFICAPSULE
-PATH="$XCHAIN:$PATH" make -C "$SRCDIR" -j"$JOBS" CROSS_COMPILE=aarch64-linux-gnu-
+PATH="$XCHAIN:$PATH" make -C "$SRCDIR" -j"$JOBS" HOSTCC="kache cc" CROSS_COMPILE=aarch64-linux-gnu- \
+    u-boot.bin u-boot.dtb
 cp "$SRCDIR/u-boot.bin" "$SRCDIR/u-boot-nodtb.bin" "$SRCDIR/u-boot.dtb" "$OUT/"
 echo "u-boot build complete: $OUT"

@@ -63,7 +63,7 @@ def build(firmware_version=None):
             ("compatible", cfg["aic_compatible"]),
             ("reg", io_reg(cfg["aic_reg"], cfg["aic_len"])),
             ("aic-iack-offset", (cfg["aic_iack_offset"], 0)),
-            ("ipid-mask", b"\0" * 64),
+            ("ipid-mask", bytes(128 if cfg["aic_compatible"] == "aic,1" else 64)),
         ],
         [],
     )

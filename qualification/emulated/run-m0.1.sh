@@ -1,8 +1,8 @@
 #!/bin/sh
-set -u
+set -eu
 export PATH="$HOME/.local/bin:/usr/sbin:/sbin:$PATH"
 
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 TOOLS="$ROOT/qualification/emulated/tools"
 TRAMP_SRC="$ROOT/qualification/emulated/linux-trampoline"
 PAYLOAD_SRC="$ROOT/qualification/emulated/payload"
@@ -14,8 +14,8 @@ ACCEL=${M0_ACCEL:-tcg}
 LINUX_IMAGE=${LINUX_IMAGE:-"$ROOT/.work/tmp/artifacts/Image"}
 LINUX_DTB=${LINUX_DTB:-"$ROOT/.work/tmp/artifacts/t8103-j274.dtb"}
 KERN_PHYS=0x800000000
-FDT_PHYS=0x801000000
-INITRD_PHYS=0x802000000
+FDT_PHYS=0x808000000
+INITRD_PHYS=0x809000000
 mkdir -p "$BUILD" "$RECEIPTS"
 
 die() {
@@ -39,16 +39,13 @@ write_receipt() {
     M0_RECEIPT_STARTED_EPOCH=${M0_CASE_STARTED:-} "$PY" "$TOOLS/receipt.py" \
         "id=$id" "outcome=$outcome" "backend=$ACCEL" \
         "qemu=$QEMU" "bootkc=$bootkc" "dtree=$dtree" "log=$log" \
+        "art:image=$LINUX_IMAGE" "art:board=$LINUX_DTB" "art:initrd=$BUILD/initrd.cpio" \
         "notes=$notes" "out=$RECEIPTS/$id.json" >/dev/null
     echo "receipt $id $outcome ($RECEIPTS/$id.json)"
 }
 
 has_token() {
     [ -f "$1" ] && grep -F -q "$2" "$1" 2>/dev/null
-}
-
-has_token_i() {
-    [ -f "$1" ] && grep -F -i -q "$2" "$1" 2>/dev/null
 }
 
 poll_token() {
@@ -69,8 +66,8 @@ poll_token() {
 QPID=""
 stop_qemu() {
     if [ -n "$QPID" ]; then
-        kill "$QPID" 2>/dev/null
-        wait "$QPID" 2>/dev/null
+        kill "$QPID" 2>/dev/null || true
+        wait "$QPID" 2>/dev/null || true
         QPID=""
     fi
 }
@@ -144,7 +141,7 @@ fi
 init_entry=$("$PY" "$TOOLS/extract_flat.py" "$BUILD/init.linked" "$BUILD/init.flat") || die "init extract failed"
 "$PY" "$TOOLS/make_elf.py" "$BUILD/init.flat" "$init_entry" 0x200000 "$BUILD/init" >/dev/null
 "$PY" "$TOOLS/cpio_newc.py" "$BUILD/init" "$BUILD/initrd.cpio" >/dev/null
-INITRD_SIZE=$(wc -c <"$BUILD/initrd.cpio" | tr -d ' ')
+INITRD_SIZE=$(wc -c <"$BUILD/initrd.cpio")
 ENTRY_OFF=$("$PY" "$TOOLS/image_entry.py" "$LINUX_IMAGE") || die "cannot parse kernel entry offset"
 BOOTARGS="console=ttySAC0,115200n8 earlycon loglevel=7"
 "$PY" "$TOOLS/fdt_edit.py" "$LINUX_DTB" "$BUILD/edited.dtb" "$BOOTARGS" "$INITRD_PHYS" "$INITRD_SIZE" >/dev/null
@@ -175,30 +172,33 @@ if has_token "$LOG" "M0.1-TRAMP-JUMP" && has_token "$LOG" "Linux version"; then
 else
     OUT1=failed
 fi
-write_receipt M0.1-001 "$OUT1" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "trampoline copied unmodified Aurora Image+edited FDT+minimal initramfs and jumped to native kernel entry; Linux banner observed"
+write_receipt M0.1-001 "$OUT1" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "requires trampoline jump and Linux version banner"
 
-if has_token "$LOG" "ttySAC"; then
+if has_token "$LOG" "earlycon: s5l0 MMIO32:0x0000000235200000" &&
+    has_token "$LOG" "235200000.serial: ttySAC0 MMIO32:" &&
+    has_token "$LOG" "console [ttySAC0] enabled"; then
     OUT2=pass_emulated
 else
     OUT2=failed
 fi
-write_receipt M0.1-002 "$OUT2" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "kernel console via apple,s5l-uart at DTB serial0 address; ttySAC probe line observed"
+write_receipt M0.1-002 "$OUT2" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "requires early s5l UART, ttySAC0 driver probe and console enablement"
 
-if has_token "$LOG" "Initialized with" || has_token "$LOG" "AIC: "; then
+if has_token "$LOG" "irq_apple_aic: Initialized with 1024/1024 IRQs"; then
     OUT3=pass_emulated
 else
     OUT3=failed
 fi
 write_receipt M0.1-003 "$OUT3" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "kernel AIC irqchip initialized against modeled AIC at DTB address"
 
-if has_token "$LOG" "Switching to clocksource"; then
+if has_token "$LOG" "Switched to clocksource arch_sys_counter" &&
+    grep -Eq '^[[:space:]]*[0-9]+:[[:space:]]+[1-9][0-9]*[[:space:]]+AIC-FIQ[[:space:]]+1[[:space:]]+Level[[:space:]]+arch_timer[[:space:]]*$' "$LOG"; then
     OUT4=pass_emulated
 else
     OUT4=failed
 fi
-write_receipt M0.1-004 "$OUT4" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "arch timer clocksource switched; timer interrupt path exercised at least to clockevents registration"
+write_receipt M0.1-004 "$OUT4" "$BUILD/bootkc-trampoline.macho" "$BUILD/linux.adt" "$LOG" "requires arch_sys_counter and nonzero arch_timer AIC-FIQ 1 count from /proc/interrupts"
 
-if has_token "$LOG" "M0.1-INIT-PASS"; then
+if has_token "$LOG" "Run /init as init process" && grep -Eq '^M0\.1-INIT-PASS[[:space:]]*$' "$LOG"; then
     OUT5=pass_emulated
 else
     OUT5=failed
@@ -216,13 +216,16 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     fi
     sleep 2
 done
-if has_token "$LOG" "Linux version"; then
-    OUT6=failed
-else
+if kill -0 "$QPID" 2>/dev/null && has_token "$LOG" "M0.1-TRAMP-JUMP" &&
+    ! has_token "$LOG" "Linux version" && ! has_token "$LOG" "M0.1-INIT-PASS"; then
     OUT6=pass_emulated
+else
+    OUT6=failed
 fi
 stop_qemu
 write_receipt M0.1-006 "$OUT6" "$BUILD/bootkc-corrupt.macho" "$BUILD/linux.adt" "$LOG" "negative control: corrupted FDT magic must not produce kernel banner"
 
 echo "run-m0.1: done; receipts in $RECEIPTS"
-ls "$RECEIPTS"/M0.1-*.json 2>/dev/null
+for result in "$OUT1" "$OUT2" "$OUT3" "$OUT4" "$OUT5" "$OUT6"; do
+    [ "$result" = pass_emulated ] || exit 1
+done

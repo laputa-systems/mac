@@ -19,7 +19,7 @@ ENTRIES_SECTORS = 32
 DISK_GUID = "11111111-2222-3333-4444-555555555555"
 
 
-def build_fixture(path, overlap_recovery=False, corrupt=False):
+def build_fixture(path, overlap_recovery=False, corrupt=False, last_slot=False):
     entries = [
         (planner.ESP_GUID, "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAA1", 2048, 10243, "EFI"),
         (planner.APFS_GUID, "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAA2", 10244, 39999, "Macintosh HD"),
@@ -30,7 +30,8 @@ def build_fixture(path, overlap_recovery=False, corrupt=False):
         entries.append((planner.HFS_GUID, "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAA3", 40000, 40959, "Recovery HD"))
     entries_raw = bytearray(planner.ENTRY_COUNT * planner.ENTRY_SIZE)
     for i, (tguid, uguid, first, last, name) in enumerate(entries):
-        base = i * planner.ENTRY_SIZE
+        slot = planner.ENTRY_COUNT - 1 if last_slot and i == 1 else i
+        base = slot * planner.ENTRY_SIZE
         entries_raw[base:base + 16] = planner.guid_bytes(tguid)
         entries_raw[base + 16:base + 32] = planner.guid_bytes(uguid)
         struct.pack_into("<QQ", entries_raw, base + 32, first, last)
@@ -90,12 +91,6 @@ def sha256(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
-def header_region_hash(path):
-    with open(path, "rb") as f:
-        data = f.read(2 * SECTOR + planner.ENTRY_COUNT * planner.ENTRY_SIZE)
-    return hashlib.sha256(data).hexdigest()
-
-
 RESULTS = []
 
 
@@ -131,16 +126,47 @@ def main():
                   and names["Macintosh HD"]["last_lba"] == 39999 - 4096)
             detail = f"entries={sorted(names)}"
         check("M2-INST-001-apply", ok, detail)
+        before = sha256(applied)
+        bad_snap = os.path.join(work, "truncated.bin")
+        shutil.copyfile(snap, bad_snap)
+        os.truncate(bad_snap, os.stat(bad_snap).st_size - 1)
+        r = run_cli("rollback", "--disk", applied, "--snapshot", bad_snap)
+        check("M2-INST-010-truncated-snapshot", r.returncode == 2 and sha256(applied) == before,
+              "truncated rollback refused before writing")
+        r = run_cli("apply", "--disk", applied, "--plan", plan_path, "--snapshot", snap)
+        check("M2-INST-011-stale-plan", r.returncode == 2 and sha256(applied) == before,
+              "reapplying a stale plan leaves both GPTs unchanged")
 
         r = run_cli("plan", "--disk", applied, "--request", req, "--out", plan_path)
         plan2 = json.load(open(plan_path))
         check("M2-INST-002-idempotent", r.returncode == 0 and plan2["status"] == "already-installed"
               and plan2["operations"] == [], f"status={plan2['status']}")
 
-        before = header_region_hash(fixture)
+        before = sha256(fixture)
         r = run_cli("rollback", "--disk", applied, "--snapshot", snap)
-        ok = r.returncode == 0 and header_region_hash(applied) == before
+        ok = r.returncode == 0 and sha256(applied) == before
         check("M2-INST-003-rollback", ok, f"rc={r.returncode}")
+        final_slot = os.path.join(work, "last-slot.img")
+        build_fixture(final_slot, last_slot=True)
+        final_plan = planner.plan_install(planner.parse_gpt(final_slot), base_request())
+        original = sha256(final_slot)
+        planner.apply_plan(final_slot, final_plan, snap + ".last")
+        planner.restore_snapshot(final_slot, snap + ".last")
+        check("M2-INST-015-last-slot", sha256(final_slot) == original, "restored final backup sector")
+        plan["operations"][0]["partition_index"] = 2
+        write_json(plan_path, plan)
+        r = run_cli("apply", "--disk", applied, "--plan", plan_path, "--snapshot", snap + ".new")
+        check("M2-INST-012-changed-operation", r.returncode == 2 and sha256(applied) == before,
+              "refused shrink redirected at Recovery")
+        with open(applied, "r+b") as f:
+            f.seek(-SECTOR - 1, os.SEEK_END)
+            f.write(b"\x01")
+        r = run_cli("plan", "--disk", applied, "--request", req, "--out", plan_path)
+        check("M2-INST-013-backup-crc", r.returncode == 2, "corrupt backup table refused")
+
+        write_json(req, base_request(root_bytes=-SECTOR))
+        r = run_cli("plan", "--disk", fixture, "--request", req, "--out", plan_path)
+        check("M2-INST-014-invalid-size", r.returncode == 2, "negative size refused")
 
         write_json(req, base_request(apfs_shrink_bytes=16384 * SECTOR))
         r = run_cli("plan", "--disk", fixture, "--request", req, "--out", plan_path)

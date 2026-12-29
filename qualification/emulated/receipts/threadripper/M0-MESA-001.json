@@ -3,7 +3,7 @@
   "id": "M0-MESA-001",
   "outcome": "pass_build",
   "backend": "host-build",
-  "machine": "darwin",
+  "machine": "x86_64",
   "host": {
     "hostname": "threadripper",
     "system": "Linux",
@@ -14,9 +14,10 @@
     "qemu_sha256": null,
     "bootkc_sha256": null,
     "dtree_sha256": null,
-    "log_sha256": "4afea2feb1ea1c82d0f36f28d7ba50030f9aff2363ea8fb57f8ce180db482425"
+    "log_sha256": "bfa1e9dbddcb36ec5c25d43f77f37f5f9f56b21f20fe6cac9ccdcc06aa9d7a37",
+    "mesa_sha256": "ec9a2bc0710804da536c70943a8fe9f2ae51141d8f02acce2f97473a0aae4601"
   },
-  "started_utc": "2026-12-28T21:07:53Z",
-  "duration_s": 6.543,
-  "notes": "drm-shim library built; asahi-aurora-kick-0x3 shim test passed"
+  "started_utc": "2026-12-28T23:58:16Z",
+  "duration_s": 374.102,
+  "notes": "musl profile. Aurora no-op DRM shim and asahi-aurora-kick-0x3"
 }

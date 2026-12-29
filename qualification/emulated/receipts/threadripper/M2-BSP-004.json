@@ -3,7 +3,7 @@
   "id": "M2-BSP-004",
   "outcome": "pass_build",
   "backend": "native-build",
-  "machine": "darwin",
+  "machine": "arm64",
   "host": {
     "hostname": "threadripper",
     "system": "Linux",
@@ -14,10 +14,15 @@
     "qemu_sha256": null,
     "bootkc_sha256": null,
     "dtree_sha256": null,
-    "log_sha256": null,
-    "kernel_image_sha256": "0eb2327c1f92cbdb86083e0302a24d816956200fa8d755a54fd6374505340c33"
+    "log_sha256": "7b12ecbcf3b7e432f6ce3df434f33d73d381a0c559b639ef6d91d6b0f64f1d05",
+    "kernel_image_sha256": "93d669c88e13511bb0efd6bd68c24a88507c59fc6cb0f0d4a0f6daa0d8845e54",
+    "module_signing_cert_sha256": "9e25d7cd72abcf9480d68597b177289440c2ffdf913fd19fdd33873014d31f9c",
+    "config_sha256": "39d8129381c31e8cbe641de81bfddd75821f3a749f3cb7cb5e83c0642838abeb",
+    "module_manifest_sha256": "5920febd8aa6fa7f3b89a95597c0f6ace8e4df1c09e89e6f05ec2a9a315c79a4",
+    "modules_sha256": "f34e07fe88171d696265ec5de87693f8357dd31deff02e9f9c65e713e70e383c",
+    "toolchain_sha256": "abdedada7a5f5c10c1ceb97495168a04665584bc8c5a390cd1244e256dc38fc4"
   },
-  "started_utc": "2026-12-28T22:53:21Z",
-  "duration_s": 86.646,
-  "notes": "aurora kernel Image source-built (see kernel build log for CONFIG_RUST deviation)"
+  "started_utc": "2026-12-28T23:48:54Z",
+  "duration_s": 0.003,
+  "notes": "Threadripper Debian Bookworm cross-build. Rust and config match locked Aurora. Embedded certificate and 2475 installed module records checked. Duration covers receipt generation only."
 }
