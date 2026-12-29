@@ -64,7 +64,8 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   locked Aurora to PID 1 on both development hosts. AIC timer counts
   are nonzero. Keep device additions tied to an observed boot need.
 - The [standalone ARM64 terminal](m1-m2.md) passes under
-  HVF and TCG. Require [the separate 16 KiB probe](virtual-page-size.md) and
+  HVF and TCG. Both Aurora kernels also pass the terminal on 16 KiB
+  pages under TCG. Keep [the page-size negative control](virtual-page-size.md) and
   retain the original kiosk and Workstation gates. Qualify upstream Play
   and Chromium artifacts before changing either x86-only recipe.
 - [Kernel fidelity](kernel-fidelity.md) requires the distribution's

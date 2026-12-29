@@ -1,5 +1,4 @@
 use aurora
-use signature
 
 proc stage_modules(modules: Path, root: Path) -> Result[List[Str]] {
   let deps = (modules / "modules.dep").read_lines()?
@@ -37,28 +36,9 @@ proc stage_modules(modules: Path, root: Path) -> Result[List[Str]] {
 }
 
 cli main(payload: Path, seed: Path, build = "") {
-  let base = aurora.payload_root(payload)?
   tempdir dir {
-    let kernel = dir / "kernel"
+    let {image, modules} = aurora.bundle(dir, payload, build)?
     let root = dir / "root"
-    let version = "7.4.0-aurora26"
-    let modules = kernel / f"lib/modules/{version}"
-    if build == "" {
-      archive.extract(payload, kernel, .Tar, strip_components: 1)
-    } else {
-      let out = fp"{build}"
-      archive.extract(out / "modules.tar", kernel, .Tar)
-      (out / "Image").copy(to: kernel / "Image")
-      (out / "module-signing-cert.der").copy(to: kernel / "module-signing-cert.der")
-      archive.extract(payload, dir / "reference", .Tar, members: [fp"{base}/config", fp"{base}/lib/modules/{version}/modules.order"], strip_components: 1)
-      guard (dir / "reference/config").read_bytes()? == (out / "config").read_bytes()? else { fail "config mismatch" }
-      let order = dir / "reference" / f"lib/modules/{version}/modules.order"
-      guard order.read_bytes()? == (modules / "modules.order").read_bytes()? else { fail "module inventory mismatch" }
-    }
-    let image = kernel / "Image"
-    signature.platform(image, kernel / "module-signing-cert.der", modules)
-    let digest = hash.digest_file(image, "sha256")?.hex()
-    print f"Image={digest}"
     aurora.stage(seed, root, p"qualification/virtual/module-init.xsh")
     let expected = stage_modules(modules, root)?
     let initrd = dir / "initrd"
