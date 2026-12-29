@@ -68,7 +68,8 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
 - The [standalone ARM64 terminal](m1-m2.md) passes under
   HVF and TCG. Both Aurora kernels also pass the terminal on 16 KiB
   pages under TCG. Keep [the page-size negative control](virtual-page-size.md) and
-  retain the original kiosk and Workstation gates. Qualify upstream Play
+  retain the original kiosk and Workstation gates. The existing ARM64
+  kiosk passes on three kernels with a local Play candidate. Qualify upstream Play
   and Chromium artifacts before changing either x86-only recipe.
 - [Kernel fidelity](kernel-fidelity.md) requires the distribution's
   Rust configuration, toolchain, board DTBs and complete signed module
@@ -81,7 +82,8 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   shim and AGX3 compiler. GCC and Clang pass all 3,208 cases on x86_64
   with the scalar channel patch. Retest the unpatched donor with both
   compilers before retiring the patch. Rendered AGX pixels remain open.
-- Keep the [installer](m1-m2.md) fixture-only. APFS free-space discovery,
+- Keep the [installer](m1-m2.md) fixture-only. Verified terminal and
+  kiosk images now exercise activation and fallback. APFS free-space discovery,
   disposable guest installation, recovery and native boot policy remain
   open. Retain all input, audio safety and physical testing gates above.
 - Hosted amd64 and arm64 Linux run the emulators, qualify bootloader
