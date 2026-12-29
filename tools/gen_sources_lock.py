@@ -1,7 +1,7 @@
+import argparse
 import hashlib
 import json
 from pathlib import Path
-import sys
 import tempfile
 import urllib.request
 import zipfile
@@ -70,13 +70,24 @@ def verify_url(url: str, expected: str, members: dict[str, str]) -> str:
 
 
 def main():
-    verify = "--verify-core" in sys.argv
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-core", action="store_true")
+    mode.add_argument("--check-archive", nargs=4, metavar=("FILE", "SHA256", "MEMBER", "MEMBER_SHA256"))
+    parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--out", type=Path, default=Path("sources.lock"))
+    args = parser.parse_args()
+    if args.check_archive:
+        path, digest, name, member_digest = args.check_archive
+        verify_url(Path(path).resolve().as_uri(), digest, {name: member_digest})
+        return
     lock_path = Path(__file__).resolve().parents[1] / "sources.lock"
     reviewed = {entry["name"]: entry for entry in json.loads(lock_path.read_bytes())["entries"]}
-    manifest_bytes = urllib.request.urlopen(
-        urllib.request.Request(MANIFEST_URL, headers={"User-Agent": "mac-sources-lock/1"}),
-        timeout=120,
-    ).read()
+    if args.manifest:
+        manifest_bytes = args.manifest.read_bytes()
+    else:
+        with urllib.request.urlopen(MANIFEST_URL, timeout=120) as response:
+            manifest_bytes = response.read()
     manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
     if manifest_sha != MANIFEST_SHA256:
         raise ValueError("Aurora manifest digest mismatch")
@@ -148,7 +159,7 @@ def main():
             }
         )
 
-    if verify:
+    if args.verify_core:
         for entry in entries:
             if not entry["core_bsp"]:
                 continue
@@ -178,7 +189,7 @@ def main():
         },
         "entries": entries,
     }
-    out_path = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "sources.lock"
+    out_path = args.out
     with open(out_path, "w") as f:
         f.write(json.dumps(lock, indent=2) + "\n")
     print(f"wrote {out_path}: {len(entries)} entries, manifest sha256 {manifest_sha}")
