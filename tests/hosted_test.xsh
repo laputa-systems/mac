@@ -32,6 +32,22 @@ test wrong_archive [error, fs] {
   }
 }
 
+test trampoline_rejects_unverified_images_before_packing [error, fs, process] {
+  tempdir work {
+    let image = work / "Image"
+    image.write("original")
+    let sha = hosted.digest(image)?
+    image.write_atomic("substituted")
+    let output = work / "blob"
+    let inputs = [image.display(), image.display(), image.display(), "0x800000000", "0x808000000", "0x809000000", "0", output.display()]
+    let donor = run.capture --text python3 qualification/emulated/tools/pack_trampoline.py @inputs
+    assert !donor.status.ok and "expected Image from the locked Aurora" in donor.stderr
+    let local = run.capture --text python3 qualification/emulated/tools/pack_trampoline.py @inputs --source-modules $sha
+    assert !local.status.ok and "source module Image differs from verified build" in local.stderr
+    assert !output.exists()?
+  }
+}
+
 test bsp_receipt [error, fs] {
   let dir = p"qualification/emulated/receipts/threadripper"
   let id = "M2-BSP-002"

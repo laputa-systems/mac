@@ -1,4 +1,5 @@
 use aurora
+use bsp.kernel.packaging
 
 proc stage_modules(modules: Path, root: Path) -> Result[List[Str]] {
   let deps = (modules / "modules.dep").read_lines()?
@@ -58,9 +59,24 @@ proc check_loader(log: Path, apple: Bool) {
 }
 
 cli main(payload: Path, seed: Path, build = "", soc = false) {
-  guard !soc or build == "" else { fail "the trampoline requires the locked distribution Image" }
   tempdir dir {
     let {image, modules} = aurora.bundle(dir, payload, build)?
+    let dtb = p"dtb/apple/t8103-j274.dtb"
+    let {donor, board, extra} = if soc and build != "" {
+      let out = fp"{build}"
+      let stage = image.parent()
+      let reference = dir / "reference"
+      let config = (reference / "config").read_text()?
+      let order = (modules / "modules.order").read_text()?
+      let manifest = packaging.manifest(image, stage / "module-signing-cert.der", config, order, stage, modules.name())?
+      guard manifest == (out / "modules.sha256").read_text()? else { fail "module digest mismatch" }
+      let base = aurora.payload_root(payload)?
+      archive.extract(payload, dir / "donor", .Tar, members: [fp"{base}/Image"], strip_components: 1)
+      let args = ["--source-modules", image.display(), hash.sha256(image)?.hex()]
+      {donor: dir / "donor/Image", board: out / dtb, extra: args}
+    } else {
+      {donor: image, board: image.parent() / dtb, extra: []}
+    }
     let root = dir / "root"
     aurora.stage(seed, root, p"qualification/virtual/module-init.xsh")
     let expected = stage_modules(modules, root)?
@@ -77,10 +93,10 @@ cli main(payload: Path, seed: Path, build = "", soc = false) {
         M0_WORK: work.display(),
         M0_RECEIPTS: f"{work}/receipts",
         M0_MODULE_INITRD: initrd.display(),
-        LINUX_IMAGE: image.display(),
-        LINUX_DTB: (image.parent() / "dtb/apple/t8103-j274.dtb").display(),
+        LINUX_IMAGE: donor.display(),
+        LINUX_DTB: board.display(),
       }) {
-        run sh qualification/emulated/run-m0.1.sh
+        run sh qualification/emulated/run-m0.1.sh @extra
       }
       let log = work / "m01/modules.log"
       check_loader(log, true)

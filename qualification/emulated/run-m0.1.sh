@@ -23,6 +23,13 @@ die() {
     exit 1
 }
 
+source_digest=
+if [ "$#" -ne 0 ]; then
+    [ "$#" -eq 3 ] && [ "$1" = --source-modules ] && [ -n "$2" ] && [ -n "$3" ] && [ -n "${M0_MODULE_INITRD:-}" ] ||
+        die "expected --source-modules IMAGE SHA256 and M0_MODULE_INITRD"
+    source_digest=$3
+fi
+
 CC=${CC:-clang}
 PY=${PYTHON:-python3}
 LOAD_PHYS=$("$PY" "$TOOLS/m0_config.py" --profile linux --load-phys) || die "cannot compute load phys"
@@ -151,8 +158,12 @@ pack_bootkc() {
     args=$3
     shift 3
     "$PY" "$TOOLS/fdt_edit.py" "$LINUX_DTB" "$BUILD/$name.dtb" "$args" "$INITRD_PHYS" "$(wc -c <"$initrd")" "$@" >/dev/null
+    set --
+    if [ "$name" = modules ] && [ -n "$source_digest" ]; then
+        set -- --source-modules "$source_digest"
+    fi
     "$PY" "$TOOLS/pack_trampoline.py" "$LINUX_IMAGE" "$BUILD/$name.dtb" "$initrd" \
-        "$KERN_PHYS" "$FDT_PHYS" "$INITRD_PHYS" "$ENTRY_OFF" "$BUILD/blob-$name.flat" >/dev/null
+        "$KERN_PHYS" "$FDT_PHYS" "$INITRD_PHYS" "$ENTRY_OFF" "$BUILD/blob-$name.flat" "$@" >/dev/null
     "$PY" "$TOOLS/make_macho_trampoline.py" "$BUILD/trampoline.flat" "$tramp_entry" \
         "$BUILD/blob-$name.flat" "$BUILD/bootkc-$name.macho" >/dev/null
 }
@@ -241,6 +252,11 @@ if [ -n "${M0_PAGE_INITRD:-}" ]; then
     done
 fi
 if [ -n "${M0_MODULE_INITRD:-}" ]; then
+    if [ -n "$source_digest" ]; then
+        LINUX_IMAGE=$2
+        ENTRY_OFF=$("$PY" "$TOOLS/image_entry.py" "$LINUX_IMAGE") || die "cannot parse source kernel entry offset"
+        echo "source module boot Image=$source_digest"
+    fi
     xz -T1 -6 --check=crc32 -c "$M0_MODULE_INITRD" >"$BUILD/modules.cpio.xz"
     pack_bootkc modules "$BUILD/modules.cpio.xz" "$BOOTARGS module.sig_enforce=1"
     LOG="$BUILD/modules.log"

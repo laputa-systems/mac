@@ -143,12 +143,14 @@ Use the environment and trusted ARM64 seed from
 Run from the mac checkout on Linux. Allow each guest 180 seconds.
 
 ```sh
+seed="$XSH_MODULE_PATH/.out/seed/aarch64"
+export XSH_MODULE_PATH="$PWD:$XSH_MODULE_PATH"
 agent-admit --class qualification --memory-max 2G -- \
   xsh qualification/virtual/run-modules.xsh -- \
-  .work/tmp/artifacts/kernel-dist.tar.xz "$XSH_MODULE_PATH/.out/seed/aarch64"
+  .work/tmp/artifacts/kernel-dist.tar.xz "$seed"
 agent-admit --class qualification --memory-max 2G -- \
   xsh qualification/virtual/run-modules.xsh -- \
-  .work/tmp/artifacts/kernel-dist.tar.xz "$XSH_MODULE_PATH/.out/seed/aarch64" \
+  .work/tmp/artifacts/kernel-dist.tar.xz "$seed" \
   --build .work/tmp/m2-bsp/kernel
 ```
 
@@ -167,10 +169,17 @@ the signature marker from a copy of the CPU frequency module must cause
 the guest kernel to reject it with EKEYREJECTED. The original signed
 module must reach initialization and return ENODEV.
 
-Add `--soc` to the first command to compare the same initramfs on
+Add `--soc` to either command to compare the same kernel and initramfs on
 virt and the [Darwin trampoline](m0-1-trampoline.md). This needs the
-unpatched qemu-sptm build and XZ. The trampoline only accepts the locked
-distribution Image. On virt there is no `apple,arm-platform` root.
+unpatched qemu-sptm build and XZ. The six baseline receipts always use
+the locked distribution Image and J274 DTB. With `--build`, the runner
+also verifies the local embedded configuration, all module signatures
+and the manifest before booting. It passes the local Image digest to the
+packer only for the extra module boot. The source J274 DTB must match
+the distribution hash. Both kernel pairs produced the same 19 live
+modules on Threadripper.
+
+On virt there is no `apple,arm-platform` root.
 On the synthetic T8103, the driver reaches
 `apple_soc_cpufreq_find_cluster`. The minimal CPU node has no
 `performance-domains` reference, so cluster lookup returns ENOENT and
