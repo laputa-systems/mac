@@ -1,6 +1,7 @@
 import hashlib
 import struct
 import sys
+from enum import Enum
 
 FDT_MAGIC = 0xD00DFEED
 FDT_BEGIN_NODE = 1
@@ -150,19 +151,35 @@ def serialize(root, memrsv, boot_cpu):
     return bytes(out)
 
 
-def select_emulated_devices(root: Node) -> None:
+class Mode(Enum):
+    BASELINE = ""
+    CORRUPT = "--corrupt-magic"
+    CPU_DOMAIN = "--cpu-domain"
+    NO_OPP = "--cpu-domain-no-opp"
+
+
+def select_emulated_devices(root: Node, mode: Mode = Mode.BASELINE) -> None:
     root.set_prop("model", b"qemu-sptm synthetic T8103\0")
-    root.children = [root.find(name) for name in (
+    names = [
         "aliases", "cpus", "timer", "clock-ref", "soc", "chosen", "memory@800000000",
-    )]
+    ]
+    cpu_props = {"compatible", "device_type", "reg"}
+    devices = ["serial@235200000", "interrupt-controller@23b100000"]
+    if mode in (Mode.CPU_DOMAIN, Mode.NO_OPP):
+        names.append("opp-table-0")
+        devices.append("performance-controller@210e20000")
+        cpu_props.update(("performance-domains", "#cooling-cells"))
+        if mode is Mode.CPU_DOMAIN:
+            cpu_props.add("operating-points-v2")
+    root.children = [root.find(name) for name in names]
     aliases = root.find("aliases")
     aliases.props = [prop for prop in aliases.props if prop[0] == "serial0"]
     cpus = root.find("cpus")
     cpu = cpus.find("cpu@0")
     cpus.children = [cpu]
-    cpu.props = [prop for prop in cpu.props if prop[0] in ("compatible", "device_type", "reg")]
+    cpu.props = [prop for prop in cpu.props if prop[0] in cpu_props]
     soc = root.find("soc")
-    soc.children = [soc.find("serial@235200000"), soc.find("interrupt-controller@23b100000")]
+    soc.children = [soc.find(name) for name in devices]
     for device in soc.children:
         device.children = []
         device.props = [prop for prop in device.props if prop[0] != "power-domains"]
@@ -178,18 +195,22 @@ def main():
     if hashlib.sha256(data).hexdigest() != "d1d6bf5a3b1a79d505ecee4569cae94ec1930cce55aaa921a71620e43d8682c1":
         raise SystemExit("expected t8103-j274.dtb from the locked Aurora 7.4.0-aurora26 payload")
     root, memrsv, boot_cpu = parse(data)
-    select_emulated_devices(root)
+    if len(sys.argv) > 7:
+        raise SystemExit("expected a single FDT mode")
+    try:
+        mode = Mode(sys.argv[6]) if len(sys.argv) == 7 else Mode.BASELINE
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
+    select_emulated_devices(root, mode)
     chosen = root.find("/chosen")
     chosen.set_prop("bootargs", bootargs.encode() + b"\0")
     chosen.set_prop("linux,initrd-start", struct.pack(">Q", initrd_start))
     chosen.set_prop("linux,initrd-end", struct.pack(">Q", initrd_start + initrd_size))
     out = serialize(root, memrsv, boot_cpu)
-    bad_path = None
-    if len(sys.argv) > 6 and sys.argv[6] == "--corrupt-magic":
+    if mode is Mode.CORRUPT:
         bad = bytearray(out)
         bad[0:4] = b"\0\0\0\0"
         out = bytes(bad)
-        bad_path = out_path
     with open(out_path, "wb") as f:
         f.write(out)
     print(f"fdt {len(data)} -> {len(out)} bytes (bootargs={bootargs!r} initrd={initrd_start:#x}+{initrd_size:#x}) -> {out_path}")
