@@ -1,12 +1,17 @@
 ##! Rehearse activation of two trusted ARM64 profile bundles in private host files.
 use pm.digest as pm_digest
+use pm.generation as pm_generation
+use pm.plan_json
+use pm.types
 use system.activation
 use system.image
 use system.installed_activation as installed
 
+const terminal_pin = "4dd5efb23ee9b69699a29beabc3c1ffbbd532d2a4342e7e0a9698779e4799632"
+const kiosk_pin = "07c6a9726e823dba5af00072db6f2331160062a91afcfd1da0f36aa9ca40deea"
 enum FixtureProfile { Terminal, Kiosk }
 type Generation = {profile: FixtureProfile, generation_sha256: Str, build_plan_sha256: Str}
-error FixtureError = WrongManifest | DamagedFile | WrongReceipt | WrongFormat | WrongTarget | WrongProfile | WrongPlan
+error FixtureError = DamagedBsp | ExistingOutput | WrongManifest | DamagedFile | WrongReceipt | WrongFormat | WrongTarget | WrongProfile | WrongPlan
 
 pure label(role: FixtureProfile) -> Str {
   match role {
@@ -47,8 +52,10 @@ proc snapshot(bundle: Path, expected: Str, private_dir: Path) {
     return Err(FixtureError.WrongManifest("SHA256SUMS does not match its trusted digest"))
   }
   let lines = (manifest as Str).lines()
+  let names = ["build-plan.json", @installed.bundle_file_names]
+  guard lines.len() == names.len() else { return Err(FixtureError.WrongManifest("unexpected bundle inventory")) }
   private_dir.mkdir()
-  for name in ["build-plan.json", @installed.bundle_file_names] {
+  for name in names {
     let source = bundle / name
     guard source.is_file() else { fail f"expected a regular {source}" }
     let copy = private_dir / name
@@ -69,18 +76,30 @@ proc verify_receipt(root_image: Path, digest: Str) {
   }
 }
 
-proc publish(state: Path, bundle: Path, expected: Str, role: FixtureProfile) -> Result[activation.ImageAdmission] {
+proc publish(state: Path, bundle: Path, expected: Str, role: FixtureProfile, apple: Path? = null) -> Result[activation.ImageAdmission] {
   let scratch = fs.tempdir_in(state)?
   let incoming = scratch.host_path()?
   let files = incoming / "bundle"
   snapshot(bundle, expected, files)
+  let validated = pm_generation.read_generation_receipt_file(files / "generation.json")?
+  let verified_plan = plan_json.read(files / "build-plan.json")?
+  let generation = decode_generation(
+    {format: validated.format, target: types.target_text(validated.target), profile: validated.profile.name,
+      generation_sha256: validated.generation_sha256, build_plan_sha256: validated.build_plan_sha256},
+    {format: verified_plan.format, target: types.target_text(verified_plan.target), plan_sha256: verified_plan.plan_sha256})?
   let receipt = (files / "generation.json").read_bytes()?
-  let generation = decode_generation(json.decode(receipt as Str)?.require(Record)?, json.read(files / "build-plan.json")?.require(Record)?)?
   guard generation.profile == role else {
     return Err(FixtureError.WrongProfile(f"expected {label(role)}, found {label(generation.profile)}"))
   }
   let state_format = installed.receipt_state_format(receipt, generation.generation_sha256)?
-  let kernel = files / "vmlinuz"
+  let kernel = if apple != null { apple / "Image" } else { files / "vmlinuz" }
+  if apple != null {
+    let proof = apple / label(role)
+    proof.mkdir()
+    for name in ["generation.json", "build-plan.json"] {
+      (files / name).copy(to: proof / name)
+    }
+  }
   guard bytes.read_at(kernel, 56, 4)? == b"ARMd" else { fail "expected an ARM64 Linux Image" }
   let identity = installed.installed_generation(receipt.sha256().hex(), hash.digest_file(kernel, "sha256")?.hex())
   let root_image = incoming / "root.ext4"
@@ -92,7 +111,54 @@ proc publish(state: Path, bundle: Path, expected: Str, role: FixtureProfile) -> 
   admission
 }
 
-cli main(terminal: Path, terminal_sums: Str, kiosk: Path, kiosk_sums: Str) {
+proc stage_j313(inputs: Path, output: Path, terminal: Path, kiosk: Path) {
+  guard !output.exists() else { return Err(FixtureError.ExistingOutput("require fresh experimental output")) }
+  let scratch = fs.tempdir_in(output.parent())?
+  let bundle = scratch.host_path()? / "j313"
+  bundle.mkdir()
+  bundle.chmod(0o700)
+  let pins = p"devices/j313/experimental.sha256"
+  for line in pins.read_lines()? {
+    let fields = line.split("  ")
+    guard fields.len() == 2 and rx"^[A-Za-z0-9][A-Za-z0-9._-]*$".matches(fields[1]) else { fail "invalid BSP pin" }
+    let copy = bundle / fields[1]
+    let _ = fs.copy_file(inputs / fields[1], copy, overwrite: false)?
+    guard hash.digest_file(copy, "sha256")?.hex() == fields[0] else {
+      return Err(FixtureError.DamagedBsp(f"wrong {fields[1]} digest"))
+    }
+  }
+  pins.copy(to: bundle / "experimental.sha256")
+  let state = scratch.host_path()? / "trial"
+  state.mkdir()
+  let current = publish(state, terminal, terminal_pin, Terminal, apple: bundle)?
+  let trial = publish(state, kiosk, kiosk_pin, Kiosk, apple: bundle)?
+  activation.activation_install(state, current.generation, {revision: 1, images: [current, trial]})
+  activation.activation_stage(state, trial.generation)
+  for attempt in range(1, activation.ACTIVATION_MAX_BOOT_ATTEMPTS + 1) {
+    let launch = activation.activation_select_image(state)?
+    guard launch.image.id == trial.generation.id and launch.boot_serial == attempt else { fail "wrong trial selection" }
+  }
+  let restored = activation.activation_select_image(state)?
+  guard restored.image.id == current.generation.id and restored.failed == trial.generation else { fail "rollback failed" }
+  let fresh = bundle / "generations"
+  fresh.mkdir()
+  (state / "images").rename(to: fresh / "images", overwrite: false)
+  activation.activation_install(fresh, current.generation, {revision: 1, images: [current, trial]})
+  let initial = activation.activation_status(fresh)?
+  guard initial.current == current.generation and initial.pending == null and initial.failure == null and
+    initial.boot_serial == 0 else { fail "unexpected initial activation" }
+  bundle.rename(to: output, overwrite: false)
+  print f"experimental j313 restored={restored.image.id} failed={trial.generation.id}"
+}
+
+cli main(terminal: Path, terminal_sums: Str, kiosk: Path, kiosk_sums: Str, j313_inputs = "", j313_output = "") {
+  if j313_inputs != "" or j313_output != "" {
+    guard j313_inputs != "" and j313_output != "" else { fail "require both J313 paths" }
+    guard terminal_sums == terminal_pin and
+      kiosk_sums == kiosk_pin else { fail "wrong J313 generation pins" }
+    stage_j313(fp"{j313_inputs}", fp"{j313_output}", terminal, kiosk)
+    return
+  }
   let plan = {format: "laputa-build-plan-4", target: "aarch64-linux-musl", plan_sha256: b"plan".sha256().hex()}
   let receipt = {format: "laputa-generation-1", target: plan.target, profile: "qemu-tinyland-terminal",
     generation_sha256: b"generation".sha256().hex(), build_plan_sha256: plan.plan_sha256}
@@ -105,6 +171,12 @@ cli main(terminal: Path, terminal_sums: Str, kiosk: Path, kiosk_sums: Str) {
   assert decode_generation({...receipt, build_plan_sha256: receipt.generation_sha256}, plan) is Err(FixtureError.WrongPlan {..})
   assert decode_generation({...receipt, generation_sha256: "broken"}, plan) is Err(FixtureError.WrongPlan {..})
   tempdir fixture {
+    let output = fixture / "experimental"
+    (fixture / "aura-boot.macho").write("wrong board payload")
+    assert stage_j313(fixture, output, terminal, kiosk) is Err(FixtureError.DamagedBsp {..})
+    assert !output.exists()?
+    output.mkdir()
+    assert stage_j313(fixture, output, terminal, kiosk) is Err(FixtureError.ExistingOutput {..})
     let state = fixture / "generations"
     state.mkdir()
     let base = publish(state, terminal, terminal_sums, Terminal)?
@@ -116,6 +188,13 @@ cli main(terminal: Path, terminal_sums: Str, kiosk: Path, kiosk_sums: Str) {
     (terminal / installed.bundle_sums_name).copy(to: damaged / installed.bundle_sums_name)
     (damaged / "build-plan.json").write("{}")
     assert snapshot(damaged, terminal_sums, fixture / "copy") is Err(FixtureError.DamagedFile {..})
+    let sums = damaged / installed.bundle_sums_name
+    sums.write(sums.read_text()? + b"extra".sha256().hex() + "  extra\n")
+    assert snapshot(damaged, sums.read_bytes()?.sha256().hex(), fixture / "extra") is Err(FixtureError.WrongManifest {..})
+    let plan_file = damaged / "build-plan.json"
+    let original = json.read(terminal / "build-plan.json")?.require(plan_json.BuildPlanDto)?
+    plan_file.write(json.encode({...original, build_epoch: original.build_epoch + 1})?)
+    assert plan_json.read(plan_file) is Err(_)
     assert installed.receipt_state_format(b"{\"state_format\":\"incompatible\"}", "fixture") is Err(activation.ActivationError.Rejected {..})
     let next = publish(state, kiosk, kiosk_sums, Kiosk)?
     let candidate = activation.activation_verify_image(state, next.generation)?
