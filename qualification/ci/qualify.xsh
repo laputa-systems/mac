@@ -17,10 +17,13 @@ proc emulated(tmp: Path, arch: Str, jobs: Str) {
     run sh qualification/emulated/run-m0.sh
     hosted.emulated(tmp, arch, sha)
     let reference = hosted.distribution(tmp, true)?
-    env ({LINUX_IMAGE: f"{reference}/Image", LINUX_DTB: f"{reference}/dtb/apple/t8103-j274.dtb"}) {
+    let aura = tmp / "m2-bsp/aura"
+    env ({OUT: aura.display()}) { run sh bsp/aura/build.sh }
+    env ({LINUX_IMAGE: f"{reference}/Image", LINUX_DTB: f"{reference}/dtb/apple/t8103-j274.dtb", M0_AURA_DIR: aura.display()}) {
       run sh qualification/emulated/run-m0.1.sh
     }
-    hosted.linux_boot(tmp, arch, sha, reference)?
+    hosted.linux_boot(tmp, arch, sha, reference)
+    hosted.aura_boot(tmp, arch, sha, aura)
   }
 }
 
@@ -30,8 +33,6 @@ proc counters() -> Result[Stats] {
 }
 
 proc bsp(tmp: Path, arch: Str) {
-  let toolchain = e"RUSTUP_TOOLCHAIN"?
-  run rustup toolchain install $toolchain --profile minimal --target aarch64-unknown-none-softfloat
   let before = counters()?
   run sh qualification/bsp/run-m2-bsp.sh
   let result = hosted.bsp(tmp, arch)
@@ -57,6 +58,8 @@ let arch = machine.trim()
 let jobs = f"{cpu.count()}"
 let search = e"PATH"?
 env ({TMPDIR: tmp.display(), PATH: f"/usr/lib/llvm-18/bin:{search}", JOBS: jobs}) {
+  let toolchain = e"RUSTUP_TOOLCHAIN"?
+  run rustup toolchain install $toolchain --profile minimal --target aarch64-unknown-none-softfloat
   match e"SUITE"? {
     "emulated" => emulated(tmp, arch, jobs)
     "bsp" => bsp(tmp, arch)

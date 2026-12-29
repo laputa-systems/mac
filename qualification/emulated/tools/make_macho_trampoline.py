@@ -48,12 +48,19 @@ if __name__ == "__main__":
         code = f.read()
     with open(blob_path, "rb") as f:
         blob = f.read()
+    if sys.argv[5:]:
+        if sys.argv[5:] != ["--aura"] or len(blob) < 0x820 or blob[0x808:0x810] != b"AURALOAD":
+            raise SystemExit("expected raw Aura image with load header")
+        footprint = struct.unpack_from("<Q", blob, 0x818)[0]
+        if max(footprint, len(blob)) > BLOB_VMSIZE - (4 << 20):
+            raise SystemExit("Aura image overlaps firmware framebuffer")
     if len(code) > CODE_VMSIZE:
         raise SystemExit(f"code flat {len(code):#x} exceeds code segment {CODE_VMSIZE:#x}")
     if len(blob) > BLOB_VMSIZE:
         raise SystemExit(f"blob flat {len(blob):#x} exceeds blob segment {BLOB_VMSIZE:#x}")
 
-    blob_fileoff = (FILEOFF + len(code) + 0xFFF) & ~0xFFF
+    # qemu-sptm scans __TEXT_EXEC.vmsize bytes from fileoff even for a short stub.
+    blob_fileoff = FILEOFF + CODE_VMSIZE
     cmds = (
         segment_command("__TEXT_EXEC", vmaddr, CODE_VMSIZE, FILEOFF, len(code))
         + segment_command("__M01BLOB", vmaddr + CODE_VMSIZE, BLOB_VMSIZE, blob_fileoff, len(blob))

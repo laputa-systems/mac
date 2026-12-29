@@ -38,6 +38,7 @@ LINUX_PROFILE = {
 PROFILES = {
     "default": {},
     "linux": LINUX_PROFILE,
+    "aura": LINUX_PROFILE,
 }
 
 

@@ -121,6 +121,18 @@ export proc linux_boot(tmp: Path, arch: Str, qemu: Str, reference: Path) -> Resu
   }
 }
 
+## Bind each handoff to the raw Aura variant just built for this host.
+export proc aura_boot(tmp: Path, arch: Str, qemu: Str, aura: Path) -> Result[Unit, Error] {
+  let work = tmp / "m0/m01"
+  let dtree = digest(work / "aura.adt")?
+  for variant in ["stage1", "dev", "stage2"] {
+    receipt(tmp / "m0/receipts", f"Aura-{variant}", arch, "pass_emulated", "tcg", {
+      qemu, dtree, aura: digest(aura / variant / "aura.bin")?,
+      bootkc: digest(work / f"aura-{variant}.macho")?, log: digest(work / f"aura-{variant}.log")?,
+    })
+  }
+}
+
 ## Verify all three source builds against their receipts and board data.
 export proc bsp(tmp: Path, arch: Str) -> Result[Unit, Error] {
   let root = tmp / "m2-bsp"

@@ -4,7 +4,8 @@ import sys
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from m0_config import MEMORY_MAP_PROPS, get_config, profile_from_argv
 
-CONFIG = get_config(profile_from_argv(sys.argv))
+PROFILE = profile_from_argv(sys.argv)
+CONFIG = get_config(PROFILE)
 
 
 def prop(name, data):
@@ -30,6 +31,7 @@ def io_reg(base, length):
 
 def build(firmware_version=None):
     cfg = CONFIG
+    aura = PROFILE == "aura"
     fw = firmware_version or cfg["firmware_version"]
 
     memory_map = node(
@@ -43,6 +45,7 @@ def build(firmware_version=None):
             ("firmware-version", fw),
             ("dram-base", (cfg["dram_base"], 0)),
             ("dram-size", (cfg["dram_size"], 0)),
+            *([("chip-id", 0x8103)] if aura else []),
         ],
         [memory_map],
     )
@@ -77,9 +80,15 @@ def build(firmware_version=None):
         [],
     )
     ranges = struct.pack("<QQ", 0, cfg["iobase"])
-    arm_io = node("arm-io", [("ranges", ranges)], [aic, uart0, qemuport0])
+    cells = []
+    identity = []
+    if aura:
+        cells = [("#address-cells", 2), ("#size-cells", 2)]
+        ranges += struct.pack("<Q", cfg["aic_reg"] + cfg["aic_len"])
+        identity = [("model", "Apple Mac mini (M1, 2020)"), ("target-type", "J274")]
+    arm_io = node("arm-io", [("ranges", ranges), *cells], [aic, uart0, qemuport0])
 
-    root = node("root", [("compatible", fw)], [chosen, cpus, arm_io])
+    root = node("root", [("compatible", fw), *cells, *identity], [chosen, cpus, arm_io])
     return root
 
 

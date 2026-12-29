@@ -4,7 +4,9 @@ The unmodified Aurora 7.4.0-aurora26 Image reaches Linux userspace on
 qemu-sptm's Darwin machine under TCG on Threadripper and M1 Max. All six
 gates pass on both hosts. No QEMU changes or proprietary inputs are needed.
 The guest has one CPU, a synthetic T8103 device tree and a minimal
-initramfs. It does not run Aura, U-Boot or the Laputa desktop.
+initramfs. Linux enters directly. A separate handoff runs Aura up to
+payload discovery or a specific CPU frequency fault. Neither run
+executes U-Boot or the Laputa desktop.
 
 ## Reproduce
 
@@ -34,6 +36,44 @@ The [signed module comparison](kernel-fidelity.md#verify-the-signed-platform-set
 needs about 51.4 MiB for the Image, FDT and compressed initramfs combined.
 Both the packer and Mach-O writer use the same limit. At the current
 load address the reserved span ends at 0x807a00000, before the FDT.
+
+## Aura handoff
+
+Build all three Aura variants from the locked archive and use the same
+QEMU binary and Linux inputs as above. Put Clang and llvm-objcopy on PATH.
+
+```sh
+export OUT="$PWD/.work/tmp/m2-bsp/aura"
+sh bsp/aura/build.sh
+M0_AURA_DIR="$OUT" sh qualification/emulated/run-m0.1.sh
+```
+
+The runner first requires all six Linux checks. It then starts a fresh
+Darwin guest for each raw `aura.bin`. Inspect `aura-{stage1,dev,stage2}.log`
+in the same log directory. The hosted jobs check the raw binary, wrapper,
+QEMU, synthetic ADT and UART log hashes against each receipt.
+
+The wrapper places the unmodified raw image at 0x804200000 and branches
+to its load entry at +0x800 with QEMU's boot arguments in x0. The loader
+scans the full 2 MiB executable segment on disk for MTE instructions.
+Starting the data segment after just the stub placed Aura bytes inside
+the scan and triggered the loader assertion. The file now reserves the
+whole executable span. This also applies to the Linux wrapper.
+
+Aura needs bus cell widths, a complete ranges entry and the board model
+in the synthetic ADT. The stub sets HCR_EL2.E2H before Aura writes
+CNTP_CTL_EL02. Without it the development build trapped at 0x80422c8bc.
+An empty video descriptor then caused a data abort at 0xa07a0bf10.
+The stub reserves 4 MiB of guest RAM below the boot arguments for a
+1280×800 buffer. There is no display controller or scanout.
+
+All variants reach EL2, enable the MMU and caches, and identify AIC v1.
+Stage 1 reports initialization complete, scans the empty payload area
+and reports no next stage. The development and Stage 2 checks require
+an external abort with ESR 0x96000010 at 0x210e20020, the T8103 ECPU
+base plus CLUSTER_PSTATE. Aura reports an unknown CPU and no board ID.
+These are independent post-iBoot tests. The Aura-to-Linux chain, CPU
+performance controller, PMGR and physical platform remain open.
 
 ## Mesa musl lane
 

@@ -23,6 +23,13 @@ die() {
     exit 1
 }
 
+source_digest=
+if [ "$#" -ne 0 ]; then
+    [ "$#" -eq 3 ] && [ "$1" = --source-modules ] && [ -n "$2" ] && [ -n "$3" ] && [ -n "${M0_MODULE_INITRD:-}" ] ||
+        die "expected --source-modules IMAGE SHA256 and M0_MODULE_INITRD"
+    source_digest=$3
+fi
+
 CC=${CC:-clang}
 PY=${PYTHON:-python3}
 LOAD_PHYS=$("$PY" "$TOOLS/m0_config.py" --profile linux --load-phys) || die "cannot compute load phys"
@@ -79,9 +86,10 @@ start_qemu() {
     bootkc=$1
     log=$2
     errlog=$3
+    tree=${4:-$BUILD/linux.adt}
     rm -f "$log"
     "$QEMU" \
-        -machine "darwin,bootkc=$bootkc,dtree=$BUILD/linux.adt,tc=$WORK/tc.bin,ramdisk=$WORK/ramdisk.bin,args=m01=1 serial=0" \
+        -machine "darwin,bootkc=$bootkc,dtree=$tree,tc=$WORK/tc.bin,ramdisk=$WORK/ramdisk.bin,args=m01=1 serial=0" \
         -accel "$ACCEL" -display none \
         -serial "file:$log" \
         -chardev null,id=z0 -serial chardev:z0 \
@@ -151,8 +159,12 @@ pack_bootkc() {
     args=$3
     shift 3
     "$PY" "$TOOLS/fdt_edit.py" "$LINUX_DTB" "$BUILD/$name.dtb" "$args" "$INITRD_PHYS" "$(wc -c <"$initrd")" "$@" >/dev/null
+    set --
+    if [ "$name" = modules ] && [ -n "$source_digest" ]; then
+        set -- --source-modules "$source_digest"
+    fi
     "$PY" "$TOOLS/pack_trampoline.py" "$LINUX_IMAGE" "$BUILD/$name.dtb" "$initrd" \
-        "$KERN_PHYS" "$FDT_PHYS" "$INITRD_PHYS" "$ENTRY_OFF" "$BUILD/blob-$name.flat" >/dev/null
+        "$KERN_PHYS" "$FDT_PHYS" "$INITRD_PHYS" "$ENTRY_OFF" "$BUILD/blob-$name.flat" "$@" >/dev/null
     "$PY" "$TOOLS/make_macho_trampoline.py" "$BUILD/trampoline.flat" "$tramp_entry" \
         "$BUILD/blob-$name.flat" "$BUILD/bootkc-$name.macho" >/dev/null
 }
@@ -241,11 +253,58 @@ if [ -n "${M0_PAGE_INITRD:-}" ]; then
     done
 fi
 if [ -n "${M0_MODULE_INITRD:-}" ]; then
+    if [ -n "$source_digest" ]; then
+        LINUX_IMAGE=$2
+        ENTRY_OFF=$("$PY" "$TOOLS/image_entry.py" "$LINUX_IMAGE") || die "cannot parse source kernel entry offset"
+        echo "source module boot Image=$source_digest"
+    fi
     xz -T1 -6 --check=crc32 -c "$M0_MODULE_INITRD" >"$BUILD/modules.cpio.xz"
     pack_bootkc modules "$BUILD/modules.cpio.xz" "$BOOTARGS module.sig_enforce=1"
     LOG="$BUILD/modules.log"
     start_qemu "$BUILD/bootkc-modules.macho" "$LOG" "$BUILD/modules.stderr.log"
     poll_token "$LOG" " END" 180 || { tail -40 "$LOG" >&2; die "missing XSH module report"; }
     stop_qemu
+fi
+if [ -n "${M0_AURA_DIR:-}" ]; then
+    "$PY" "$TOOLS/make_adt.py" "$BUILD/aura.adt" --profile aura
+    "$CC" -target aarch64-none-elf -c "$TRAMP_SRC/aura.S" -o "$BUILD/aura.o"
+    llvm-objcopy -O binary "$BUILD/aura.o" "$BUILD/aura.flat"
+    for variant in stage1 dev stage2; do
+        M0_CASE_STARTED=$(date +%s)
+        bin="$M0_AURA_DIR/$variant/aura.bin"
+        kc="$BUILD/aura-$variant.macho"
+        LOG="$BUILD/aura-$variant.log"
+        "$PY" "$TOOLS/make_macho_trampoline.py" "$BUILD/aura.flat" 0 "$bin" "$kc" --aura
+        start_qemu "$kc" "$LOG" "$BUILD/aura-$variant.stderr.log" "$BUILD/aura.adt"
+        if [ "$variant" = stage1 ]; then
+            end="No next stage could be started"
+        else
+            end="Unhandled exception, rebooting"
+        fi
+        poll_token "$LOG" "$end" 60 || { tail -40 "$LOG" >&2; die "missing Aura $variant result"; }
+        stop_qemu
+        for marker in "aura 1.0.0b23-gf9939cd4" "Target: J274" "Chip-ID: 0x8103" "Running in EL2" \
+            "MMU: running with MMU and caches enabled!" "AIC: Version 1 @ 0x23b100000" "fb: display logo"; do
+            has_token "$LOG" "$marker" || die "Aura $variant missing $marker"
+        done
+        if [ "$variant" = stage1 ]; then
+            if ! has_token "$LOG" "Initialization complete." || ! has_token "$LOG" "No valid payload found" ||
+                has_token "$LOG" "Exception: SYNC"; then
+                die "unexpected Aura Stage 1 result"
+            fi
+            notes="Stage 1 initialized and found no payload"
+        else
+            if ! has_token "$LOG" "FAR:      0x210e20020" ||
+                ! has_token "$LOG" "ESR:      0x96000010 (data abort (current))"; then
+                die "unexpected Aura $variant fault"
+            fi
+            notes="negative control: ECPU CLUSTER_PSTATE external abort"
+        fi
+        M0_RECEIPT_STARTED_EPOCH=$M0_CASE_STARTED "$PY" "$TOOLS/receipt.py" \
+            "id=Aura-$variant" outcome=pass_emulated "backend=$ACCEL" "qemu=$QEMU" "bootkc=$kc" \
+            "dtree=$BUILD/aura.adt" "log=$LOG" "art:aura=$bin" "notes=$notes" \
+            "out=$RECEIPTS/Aura-$variant.json" >/dev/null
+        echo "Aura $variant: $notes"
+    done
 fi
 echo "run-m0.1: done; receipts in $RECEIPTS"

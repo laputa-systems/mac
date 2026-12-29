@@ -26,7 +26,11 @@ if __name__ == "__main__":
     with open(initrd_path, "rb") as f:
         initrd = f.read()
 
-    if hashlib.sha256(image).hexdigest() != "2c594f8178a1ad9ca4b30b94fe5ec306170229e24782dfbd9794bbc6d42f1551":
+    digest = hashlib.sha256(image).hexdigest()
+    if sys.argv[9:]:
+        if sys.argv[9:] != ["--source-modules", digest]:
+            raise SystemExit("source module Image differs from verified build")
+    elif digest != "2c594f8178a1ad9ca4b30b94fe5ec306170229e24782dfbd9794bbc6d42f1551":
         raise SystemExit("expected Image from the locked Aurora 7.4.0-aurora26 payload")
     cfg = get_config("linux")
     text_offset, image_size = struct.unpack_from("<QQ", image, 8)
