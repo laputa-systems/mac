@@ -33,8 +33,20 @@ pure login_steps(password: Str) -> List[Exchange] {
   ]
 }
 
+## The prompt must return after listing both package records and loading both ESP files in order.
+export proc verify_discovery(transcript: Str, kernel_size: Int, initrd_size: Int) {
+  let lines = transcript.lines()
+  let listing = lines |> map .fields()
+  guard ["4974", "generation.json"] in listing and ["430431", "root.json"] in listing else {
+    fail "U-Boot could not list the locked generation"
+  }
+  let reads = [row.fields()[0] for row in lines if " bytes read in " in row]
+  let expected = if kernel_size > 0 { [f"{kernel_size}", f"{initrd_size}"] } else { [] }
+  guard reads == expected else { fail "U-Boot ESP reads failed" }
+}
+
 ## Require the requested UART response from a fresh process before teardown.
-export proc boot(machine: Machine, entry: Entry, log: Path, terminal: Terminal = NoTerminal) -> Result[Unit, Error] {
+export proc boot(machine: Machine, entry: Entry, log: Path, terminal: Terminal = NoTerminal, discover_disk = false, esp_kernel_size = 0) -> Result[Unit, Error] {
   let diagnostics = fp"{log}.stderr"
   let socket = fp"{e"HOME"?}/.s/mac-chain-{process.current_pid()?}.sock"
   socket.parent().mkdir()
@@ -72,6 +84,7 @@ export proc boot(machine: Machine, entry: Entry, log: Path, terminal: Terminal =
   }
   let fd = unix.connect_stream(socket, timeout: 5s)?
   defer unix.close_fd(fd)
+  var discovery_start: Int? = null
   var sent = false
   var requested = false
   let steps = if password != null { login_steps(password) } else { [] }
@@ -84,9 +97,21 @@ export proc boot(machine: Machine, entry: Entry, log: Path, terminal: Terminal =
       break
     }
     if let Booti(cmdline, size) = entry {
-      if !sent and output.find(b"\n=> ") != null {
-        send_boot(fd, cmdline, size)
-        sent = true
+      if !sent and output[(discovery_start ?? 0)..].find(b"\n=> ") != null {
+        if discover_disk and discovery_start == null {
+          let loads = if esp_kernel_size > 0 {
+            "; fatload virtio 0:2 807a08000 EFI/BOOT/IMAGE && fatload virtio 0:2 80ba08000 EFI/BOOT/INITRD"
+          } else { "" }
+          let probe = bytes.from_text(f"virtio scan; virtio info; ext4ls virtio 0:1 /var/lib/laputa{loads}\r")
+          discovery_start = output.len()
+          guard unix.write_fd(fd, probe)? == probe.len() else { fail "short U-Boot discovery request" }
+        } else {
+          if let start = discovery_start {
+            verify_discovery(output[start..] as Str, esp_kernel_size, size)
+          }
+          send_boot(fd, cmdline, size)
+          sent = true
+        }
       }
       if serial_status and sent and !requested and output.find(b"\nXINIT READY") != null {
         guard unix.write_fd(fd, b"status\n")? == 7 else { fail "short serial request" }
@@ -101,7 +126,7 @@ export proc boot(machine: Machine, entry: Entry, log: Path, terminal: Terminal =
         step += 1
       }
     }
-    let faults = [b"Kernel panic", b"Exception: SYNC", b"Failed to prepare FDT", b"Bad Linux ARM64 Image",
+    let faults = [b"Synchronous Abort", b"Kernel panic", b"Exception: SYNC", b"Failed to prepare FDT", b"Bad Linux ARM64 Image",
       b"CPU domain failure", b"ROOT_INIT_FAILED", b"ROOT_OBSERVE_FAILED"]
     guard !(faults |> any { |fault| output.find(fault) != null }) else { fail f"guest fault in {log}" }
     break when output.find(b"\nXSH ") != null and output.find(b" END") != null

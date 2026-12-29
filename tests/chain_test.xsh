@@ -1,3 +1,4 @@
+use qualification.emulated.darwin
 use qualification.virtual.signature
 
 test disk_boot_rejects_invalid_inputs_before_staging [error, fs, process] {
@@ -9,6 +10,8 @@ test disk_boot_rejects_invalid_inputs_before_staging [error, fs, process] {
     for sample in [
       {flags: ["--terminal-root", "root", "--terminal-disk", wrong.display()], reason: "select only one terminal root"},
       {flags: ["--terminal-disk", wrong.display()], reason: "wrong.img: archive digest mismatch"},
+      {flags: ["--discover-disk"], reason: "U-Boot discovery requires a terminal disk"},
+      {flags: ["--esp-laputa", "repo"], reason: "U-Boot discovery requires a terminal disk"},
       {flags: ["--serial-login"], reason: "serial login requires a terminal disk"},
       {flags: ["--build-dir", "build"], reason: "source kernel requires a terminal disk"},
     ] {
@@ -55,5 +58,16 @@ test source_disk_checks_the_full_inventory_before_using_selected_modules [error,
     assert (dir / "all/unrelated").read_text()? == "unused"
     (reference / order).write("virtio_mmio.ko\n")
     assert signature.stage_source(out, dir / "bad-order", reference, selected: [driver]) is Err(_)
+  }
+}
+
+test disk_discovery_checks_both_records_and_ordered_loads [error] {
+  let listing = "Device 0: QEMU VirtIO Block Device\r\n    4974   generation.json\r\n 430431   root.json\r\n"
+  let kernel = "1234 bytes read in 2 ms\r\n"
+  let initrd = "3456 bytes read in 3 ms\r\n"
+  darwin.verify_discovery(listing, 0, 3456)
+  darwin.verify_discovery(listing + kernel + initrd, 1234, 3456)
+  for wrong in [kernel + initrd, listing, listing + kernel, listing + initrd + kernel, listing + kernel + initrd + initrd] {
+    assert darwin.verify_discovery(wrong, 1234, 3456) is Err(_)
   }
 }

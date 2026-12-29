@@ -76,6 +76,9 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 libglib2.0-dev ninja-build pkg-config python3-venv python3-pip python3-setuptools python3-wheel zlib1g-dev binutils-aarch64-linux-gnu bc bison device-tree-compiler flex libssl-dev libelf-dev xz-utils
       - if: matrix.suite == 'bsp'
         run: sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 binutils-aarch64-linux-gnu bc bison device-tree-compiler flex libssl-dev libelf-dev
+      - name: Check disk discovery, session admission and ARM64 load geometry
+        if: matrix.suite == 'bsp'
+        run: PATH="$PWD/.work/stuff/fleet:/usr/lib/llvm-18/bin:$PATH" .work/stuff/fleet/xsht test tests/chain_test.xsh tests/admission_test.xsh tests/elf_test.xsh
       - uses: laputa-systems/buildlib/setup@e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660
         with:
           tools: kache

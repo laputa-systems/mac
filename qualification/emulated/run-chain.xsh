@@ -1,5 +1,6 @@
 use qualification.ci.hosted
 use qualification.emulated.darwin
+use qualification.virtual.admission
 use qualification.virtual.signature
 
 type Report = {at_pagesz: Int, expected: Int, accepted: Bool}
@@ -70,9 +71,11 @@ proc login_fixture(root: Path) -> Result[Str] {
   password
 }
 
-cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Path, terminal_root = "", terminal_disk = "", serial_login = false, build_dir = "") {
+cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Path, terminal_root = "", terminal_disk = "", serial_login = false, build_dir = "", discover_disk = false, esp_laputa = "") {
   guard terminal_root == "" or terminal_disk == "" else { fail "select only one terminal root" }
   let disk = if terminal_disk == "" { null } else { fp"{terminal_disk}" }
+  let esp = esp_laputa != ""
+  guard !(esp or discover_disk) or disk != null else { fail "U-Boot discovery requires a terminal disk" }
   guard !serial_login or disk != null else { fail "serial login requires a terminal disk" }
   guard build_dir == "" or disk != null else { fail "source kernel requires a terminal disk" }
   if disk != null { hosted.verify(disk, terminal_image) }
@@ -84,6 +87,7 @@ cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Pa
   let modules = p"lib/modules/7.4.0-aurora26"
   let driver = modules / "kernel/drivers" / (if disk != null { "virtio/virtio_mmio.ko" } else { "block/loop.ko" })
   let terminal = terminal_root != "" or disk != null
+  let lock = if terminal { admission.acquire()? } else { null }
   if build_dir == "" {
     let drivers = if terminal { [fp"{base}/{driver}"] } else { [] }
     archive.extract(payload, kernel, .Tar, members: [fp"{base}/Image", fp"{base}/{board}", @drivers], strip_components: 1)
@@ -142,22 +146,43 @@ cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Pa
   run gzip -nc $uboot >> $blob
   run python3 qualification/emulated/tools/make_macho_trampoline.py $entry 0 $blob $kc --aura
   run head -c 4096 /dev/zero > $tc
-  image.copy(to: ramdisk)
-  ramdisk.truncate(67108864)
-  run cat $initrd >> $ramdisk
+  if esp {
+    ramdisk.write(b"")
+    ramdisk.truncate(67108864 + size)
+  } else {
+    image.copy(to: ramdisk)
+    ramdisk.truncate(67108864)
+    run cat $initrd >> $ramdisk
+  }
   let machine = darwin.Machine(qemu:, kc:, adt:, tc:, ramdisk:)
   if terminal {
     let log = work / "terminal.log"
     let args = "XSH_LINUX_REAL=1 XSH_UNIX_REAL=1 LAPUTA_GENERATION_ID=current LAPUTA_BOOT_SERIAL=1"
     let staged = work / "terminal.img"
+    var expected = terminal_image
     let session = if disk != null {
       disk.copy(to: staged)
       hosted.verify(staged, terminal_image)
+      if esp {
+        let source = work / "source.img"
+        staged.rename(to: source, overwrite: false)
+        let revision = "4b677fcc8f7b46bff1154c05e0dfeb554f1c2cdc"
+        let laputa = fp"{esp_laputa}".resolve()?
+        let tools = work / "image-tools"
+        let tarball = work / "image-tools.tar"
+        run git --no-replace-objects -C $laputa archive --format=tar $revision system/image.xsh installer/rootfs_size.xsh packages/laputa-fs/files/mkfs.vfat.xsh packages/laputa-fs/files/fat-put.xsh > $tarball
+        archive.extract(tarball, tools, .Tar, links: .Refuse)
+        env ({XSH_MODULE_PATH: tools.display()}) {
+          run xsh qualification/emulated/write-esp.xsh -- $source $image $initrd $staged
+        }
+        expected = hosted.digest(staged)?
+      }
       darwin.DiskRoot(staged, password)
     } else { darwin.LoopRoot }
-    darwin.boot(machine, .Booti(args, size), log, terminal: session)
+    darwin.boot(machine, .Booti(args, size), log, terminal: session, discover_disk: esp or discover_disk,
+      esp_kernel_size: if esp { image.metadata()?.size } else { 0 })
     if disk != null {
-      hosted.verify(staged, terminal_image)
+      hosted.verify(staged, expected)
       hosted.verify(disk, terminal_image)
     }
     verify_terminal(log, digest, disk != null)

@@ -238,3 +238,57 @@ terminal after logout. Remove that precaution only after the shipped
 XSH disables echo before showing the password prompt and passes this
 test without it. No account or service is installed in the generation.
 The shipped inittab still launches no serial login service.
+
+### Admit desktop and UART sessions
+
+Run one terminal guest at a time with the documented `agent-admit`
+memory limits. The two runners take the same nonblocking per-user lock
+at `~/.s/mac-session.lock` across worktrees before staging. Linux also
+requires one-minute load below `nproc`. This conservative admission
+rule rejects saturation before starting a deadline-sensitive session.
+The lock releases on process exit. Do not unlink a held lock.
+
+Keep resource refusals separate from guest failures. In particular,
+retain the concurrent scanner timeouts and the distributed kernel run
+that reached the Tinyland ready marker but missed the first frame under
+load. A quiet sample cannot guarantee that unrelated jobs stay idle.
+Keep the scanner and QMP deadlines unchanged and preserve the console,
+QEMU log and capture directory for each attempt.
+
+### Discover the disk from U-Boot
+
+Keep the production U-Boot build unchanged. Its Apple defconfig enables
+EFI and Apple NVMe but omits VirtIO MMIO. Merely enabling VirtIO causes
+a synchronous abort in `virtio_mmio_probe` at `0x400000000`. The opt-in
+build maps the single containing device page on T8103 and enables
+the block driver and scan command. The mapped board source is checked
+after patching. This build is for the emulator only.
+
+With the variables from the disk test, set `LAPUTA` to a local Git
+repository containing commit `4b677fcc8f7b46bff1154c05e0dfeb554f1c2cdc`.
+Use a fresh work directory for each invocation. Reserve the host
+memory budget for the build and for each VM separately.
+
+```sh
+OUT="$TMPDIR/uboot-lab" SOURCE_DATE_EPOCH=1700000000 \
+  sh bsp/u-boot/build.sh --emulated-virtio
+agent-admit --class qualification --name "mac-esp-$$" --memory-max 3G -- \
+  xsh qualification/emulated/run-chain.xsh -- "$TMPDIR/esp-boot" "$QEMU_SPTM" \
+  "$TMPDIR/m2-bsp/aura/stage2/aura.bin" "$TMPDIR/uboot-lab/virtio/u-boot.bin" \
+  "$payload" "$seed/xsh" --terminal-disk "$disk" --serial-login --esp-laputa "$LAPUTA"
+```
+
+Use `--discover-disk` instead of `--esp-laputa "$LAPUTA"` to isolate
+discovery with the original payload injection. Both modes require an
+ext4 listing from VirtIO partition 1 with the known generation and root
+manifest sizes before Linux starts. ESP mode exports the pinned Laputa
+image writer and FAT tools from Git. They build a GPT disk from the
+unchanged root and a 128 MiB FAT16 ESP. The host compares the extracted
+root bytes and supplies only zeros in the machine RAMDisk. U-Boot must
+load Image and initrd from partition 2 and report both exact lengths in
+order. Append `--build-dir "$build"` to select the matching local kernel.
+
+The entry still supplies Stage 2, the control DTB and U-Boot. The host
+issues `booti` over UART. Reading a FAT ESP here gives no credit for
+Stage 1 storage, Apple boot policy, EFI application execution or ANS.
+Keep the private image and session files off real disks.

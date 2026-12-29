@@ -54,3 +54,65 @@ The same two reports must appear in order on each machine. The Darwin
 machine has no poweroff device, so its harness stops QEMU after the
 serial response. The generic board still requires a clean QEMU exit.
 The XSH seed and the six minimal boot receipts are separate checks.
+
+## Check packaged ARM64 ELF geometry
+
+Use `qualification/virtual/run-elf.xsh` with a private extraction of a
+trusted activation disk, the independent SHA-256 of the package manifest
+and the SHA-256 of the generation receipt. Use `debugfs` only on the
+regular ext4 image. An unprivileged extraction need not preserve owners
+for this byte check. Inspect extraction diagnostics for other errors.
+
+```sh
+mkdir "$EXTRACTED"
+debugfs -R "rdump / $EXTRACTED" "$DISK"
+xsh qualification/virtual/run-elf.xsh -- "$EXTRACTED" "$ROOT_MANIFEST" "$RECEIPT"
+```
+
+For the [J313 inputs](m1-m2.md#stage-the-experimental-j313-set)
+use the digests below. Match the counts as well as the exit status.
+
+| Profile | root.json | generation.json | Objects | Loads | RELRO ends inside a 16 KiB page |
+|---|---|---|---:|---:|---:|
+| Terminal | `a6e47674cf0eae819d3521f90f6adca71535391f7a8e5fe8bfb82994c4a28203` | `c76b1a10cacc34e1883aa4ccd34207da841ecadadfbc1b5c0e2cc402a33c215c` | 26 | 100 | 20 |
+| Kiosk | `c8fd0f4dc4ee10270ba1f684ff7f5542c334cbb225fa22ba39bd98b8f2e492d0` | `69e5c345372c3fd086ffc0f61965f08f8f61151c53e985d1bdedf1e73a01c714` | 42 | 143 | 26 |
+
+The check binds both manifests and verifies regular package files.
+The generation replaces inittab and the seatd service. Their original
+package hashes no longer apply. Reject ELF replacements and verify
+the complete root separately through activation. Objects without
+program headers do not count as loads. Each load must have compatible
+alignment and congruent offsets, with no writable executable segment.
+The RELRO count reports geometry only. Runtime page protections still
+depend on the loader. Run `xsht test tests/elf_test.xsh` for the
+cross-linked 64 KiB, 4 KiB-only and changed-file controls.
+
+## Compare ARM64 executable startup
+
+Use the same host tools and seed as above. Supply the generic Laputa
+kernel and the distributed and source-built Aurora Images, in order.
+The runner verifies their digests and the executable before use.
+The seed XSH used for this matrix has SHA-256
+`7c9615207caceb568036d5f447efdd9c0a0fcad9b3fdcdc54e9d197fea9e4dcd`.
+
+```sh
+agent-admit --class qualification --name "mac-start-$$" --memory-max 2G -- \
+  flock -w 200 "$HOME/.s/mac-session.lock" \
+  xsh qualification/virtual/run-startup.xsh -- "$seed" "$xtty" "$sha256" \
+  'xtty 0.1.0' "$generic" "$distributed" "$source"
+```
+
+PID 1 reads AT_PAGESZ and launches the supplied program with
+`--version`. Require success and the expected text on all three
+kernels. Preserve failures even if another build works. This probe
+does not start Wayland or load the session font.
+
+The ARM64 executable from XTTY release
+`b7679207baa4727528dd422bf2f98fc1d01c8754` has SHA-256
+`55bd1a1708d051eddfcaae0d02360e190fe5a1debc4d5a342e09ca61320038c4`.
+It prints the expected version on 4096-byte pages and exits 127
+on both 16384-byte kernels. Its Crabc pin predates
+[the startup repair](https://github.com/joshuarli/crabc/pull/161).
+The earlier local control
+`778726bdd9afc770fa8765a6a99bc08a014c3c3f0ac659909eb5ccfdb92da33b`
+passed all three. Require a fresh release test before adoption.
