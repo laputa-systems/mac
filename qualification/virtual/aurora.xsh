@@ -1,4 +1,5 @@
 ##! Run a trusted Laputa seed as PID 1 on the locked ARM64 virtual board.
+use signature
 use vmlib.vm
 
 type Artifact = {name: Str, url: Str, sha256: Str}
@@ -20,6 +21,34 @@ export proc payload_root(payload: Path) -> Result[Str, Error] {
   let base = fp"{artifact.url}".name().replace(".tar.xz", with: "")
   print f"payload={artifact.sha256}"
   base
+}
+
+## The locked donor or a trusted build with the same configuration and inventory.
+export type Bundle = {image: Path, modules: Path}
+
+## Verify platform signatures against the Image that will boot.
+export proc bundle(dir: Path, payload: Path, build: Str) -> Result[Bundle, Error] {
+  let base = payload_root(payload)?
+  let kernel = dir / "kernel"
+  let version = "7.4.0-aurora26"
+  let modules = kernel / f"lib/modules/{version}"
+  if build == "" {
+    archive.extract(payload, kernel, .Tar, strip_components: 1)
+  } else {
+    let out = fp"{build}"
+    archive.extract(out / "modules.tar", kernel, .Tar)
+    (out / "Image").copy(to: kernel / "Image")
+    (out / "module-signing-cert.der").copy(to: kernel / "module-signing-cert.der")
+    archive.extract(payload, dir / "reference", .Tar, members: [fp"{base}/config", fp"{base}/lib/modules/{version}/modules.order"], strip_components: 1)
+    guard (dir / "reference/config").read_bytes()? == (out / "config").read_bytes()? else { fail "config mismatch" }
+    let order = dir / "reference" / f"lib/modules/{version}/modules.order"
+    guard order.read_bytes()? == (modules / "modules.order").read_bytes()? else { fail "module inventory mismatch" }
+  }
+  let image = kernel / "Image"
+  signature.platform(image, kernel / "module-signing-cert.der", modules)
+  let digest = hash.digest_file(image, "sha256")?.hex()
+  print f"Image={digest}"
+  {image, modules}
 }
 
 ## Stage the arm64 seed and executable init script.

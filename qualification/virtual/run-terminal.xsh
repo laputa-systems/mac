@@ -1,3 +1,4 @@
+use aurora
 use profiles.qemu-tinyland-terminal as terminal
 use system.build
 use system.qemu
@@ -6,7 +7,30 @@ use vmlib.vm
 type Generation = {profile: Str, target: Str, generation_sha256: Str, artifacts: List[Package]}
 type Package = {package_name: Str}
 
-cli main(root: Path) {
+proc prepare(dir: Path, modules: Path, seed: Path) -> Result[Path] {
+  let stage = dir / "stage"
+  aurora.stage(seed, stage, p"qualification/virtual/terminal-init.xsh")
+  (stage / "root").mkdir()
+  let dest = stage / "modules"
+  dest.mkdir()
+  let drivers = [
+    "virtio/virtio_pci_legacy_dev", "virtio/virtio_pci_modern_dev", "virtio/virtio_pci",
+    "virtio/virtio_mmio", "virtio/virtio_input", "virtio/virtio_dma_buf", "gpu/drm/virtio/virtio-gpu",
+  ]
+  for name in drivers {
+    let module = modules / f"kernel/drivers/{name}.ko"
+    module.copy(to: dest / module.name())
+  }
+  (stage / "plan").write_lines([fp"{name}.ko".name() for name in drivers])
+  let initrd = dir / "initrd"
+  archive.create(initrd, stage, [p"."], .Cpio)
+  initrd
+}
+
+cli main(root: Path, payload = "", seed = "", build_dir = "") {
+  guard payload.is_empty() == seed.is_empty() and (build_dir.is_empty() or !payload.is_empty()) else {
+    fail "Aurora requires both the locked payload and the ARM64 seed"
+  }
   let current = root / "current"
   let sums = (current / "SHA256SUMS").read_lines()?
   for file in ["build-plan.json", "generation.json", "disk.img", "vmlinuz"] {
@@ -28,7 +52,19 @@ cli main(root: Path) {
   let sock = fp"{e"HOME"?}/.s/mac-terminal-{process.current_pid()?}.sock"
   sock.parent().mkdir()
   let outputs = {...build.outputs(root), qmp_socket: sock}
-  qemu.run_test(vm.qemu_config(target)?, terminal.profile, outputs)
+  if payload == "" {
+    qemu.run_test(vm.qemu_config(target)?, terminal.profile, outputs)
+  } else {
+    tempdir dir {
+      let {image, modules} = aurora.bundle(dir, fp"{payload}", build_dir)?
+      let initrd = prepare(dir, modules, fp"{seed}")?
+      let board = {...target, machine_args: ["-initrd", initrd.display()]}
+      qemu.run_test(vm.qemu_config(board)?, terminal.profile, {...outputs, kernel: image})
+      guard "AURORA_TERMINAL AT_PAGESZ=16384 sig_enforce=Y" in outputs.console_log.read_lines()? else {
+        fail "missing 16 KiB initrd report"
+      }
+    }
+  }
   let pixels = hash.digest_file(outputs.screenshot, "sha256")?.hex()
   print f"TCG terminal passed generation={generation.generation_sha256} screenshot={pixels}"
 }
