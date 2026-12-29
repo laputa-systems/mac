@@ -1,0 +1,291 @@
+diff --git a/hw/arm/darwin.c b/hw/arm/darwin.c
+index 7be0027..2cf30cd 100644
+--- a/hw/arm/darwin.c
++++ b/hw/arm/darwin.c
+@@ -14,6 +14,8 @@
+ #include "hw/arm/exynos4210.h"
+ #include "system/system.h"
+ #include "hw/core/sysbus.h"
++#include "hw/core/qdev-properties.h"
++#include "hw/core/qdev-properties-system.h"
+ #include "hw/core/platform-bus.h"
+ #include "xnu/boot/xnuboot.h"
+ #include "xnu/apple_dtree.h"
+@@ -52,6 +54,7 @@ struct DarwinState {
+     AMCCState             *amcc;
+     DeviceState           *aic;
+     bool                   t8103_dvfs;
++    bool                   t8103_uart;
+     struct xnu_boot_info   bootinfo;
+     qemu_irq               irqs[DARWIN_MACHINE_NUM_IRQS];
+ };
+@@ -261,7 +264,19 @@ static void darwin_init(MachineState *ms) {
+         fprintf(stderr, "error: no uart0 in device tree\n");
+         exit(1);
+     }
+-    init_uart(uart0, iobase, serial_hd(0), NULL);
++    if (s->t8103_uart) {
++        struct adt_io_reg *reg = adt_get_prop_val(uart0, "reg");
++        DeviceState *dev = qdev_new("exynos4210.uart");
++        SysBusDevice *bus = SYS_BUS_DEVICE(dev);
++
++        qdev_prop_set_chr(dev, "chardev", serial_hd(0));
++        qdev_prop_set_bit(dev, "s5l-rx", true);
++        sysbus_realize_and_unref(bus, &error_fatal);
++        sysbus_mmio_map(bus, 0, iobase + reg[0].base);
++        sysbus_connect_irq(bus, 0, apple_aic_level_input(s->aic, 605));
++    } else {
++        init_uart(uart0, iobase, serial_hd(0), NULL);
++    }
+
+     for (int i = 0; i < NUM_TUNNEL_DEVICES; i++) {
+         char tunnel_devname[32];
+@@ -320,7 +335,19 @@ static void darwin_set_dvfs(Object *obj, bool enabled, Error **errp)
+     DARWIN_MACHINE(obj)->t8103_dvfs = enabled;
+ }
+
++static bool darwin_get_uart(Object *obj, Error **errp)
++{
++    return DARWIN_MACHINE(obj)->t8103_uart;
++}
++
++static void darwin_set_uart(Object *obj, bool enabled, Error **errp)
++{
++    DARWIN_MACHINE(obj)->t8103_uart = enabled;
++}
++
+ static void darwin_machine_class_init(ObjectClass *oc, const void *data) {
++    object_class_property_add_bool(oc, "t8103-uart", darwin_get_uart,
++                                  darwin_set_uart);
+     object_class_property_add_bool(oc, "t8103-dvfs", darwin_get_dvfs,
+                                   darwin_set_dvfs);
+     MachineClass *mc = MACHINE_CLASS(oc);
+diff --git a/hw/char/exynos4210_uart.c b/hw/char/exynos4210_uart.c
+index 0a5611e..267f672 100644
+--- a/hw/char/exynos4210_uart.c
++++ b/hw/char/exynos4210_uart.c
+@@ -127,6 +127,10 @@ static const Exynos4210UartReg exynos4210_uart_regs[] = {
+ #define UTRSTAT_TRANSMITTER_EMPTY       0x4
+ #define UTRSTAT_Tx_BUFFER_EMPTY         0x2
+ #define UTRSTAT_Rx_BUFFER_DATA_READY    0x1
++#define S5L_RX_THRESHOLD_EN             BIT(12)
++#define S5L_RX_TIMEOUT_EN               BIT(9)
++#define S5L_RX_THRESHOLD                BIT(4)
++#define S5L_RX_TIMEOUT                  BIT(9)
+
+ /* UART Error Status */
+ #define UERSTAT_OVERRUN  0x1
+@@ -156,6 +160,7 @@ struct Exynos4210UartState {
+     qemu_irq          dmairq;
+
+     uint32_t channel;
++    bool s5l_rx;
+
+ };
+
+@@ -216,10 +221,13 @@ exynos4210_uart_Rx_FIFO_trigger_level(const Exynos4210UartState *s)
+ {
+     uint32_t reg;
+
+-    reg = ((s->reg[I_(UFCON)] & UFCON_Rx_FIFO_TRIGGER_LEVEL) >>
+-            UFCON_Rx_FIFO_TRIGGER_LEVEL_SHIFT) + 1;
+-
+-    return exynos4210_uart_FIFO_trigger_level(s->channel, reg);
++    reg = (s->reg[I_(UFCON)] & UFCON_Rx_FIFO_TRIGGER_LEVEL) >>
++          UFCON_Rx_FIFO_TRIGGER_LEVEL_SHIFT;
++    if (s->s5l_rx) {
++        /* S5PV210_UFCON_RXTRIG encodes 1, 4, 8, 16, ... bytes. */
++        return reg ? 2U << reg : 1;
++    }
++    return exynos4210_uart_FIFO_trigger_level(s->channel, reg + 1);
+ }
+
+ /*
+@@ -242,6 +250,15 @@ static void exynos4210_uart_update_dmabusy(Exynos4210UartState *s)
+
+ static void exynos4210_uart_update_irq(Exynos4210UartState *s)
+ {
++    if (s->s5l_rx) {
++        uint32_t enabled = s->reg[I_(UCON)];
++        uint32_t status = s->reg[I_(UTRSTAT)];
++
++        qemu_set_irq(s->irq,
++                     ((enabled & S5L_RX_THRESHOLD_EN) && (status & S5L_RX_THRESHOLD)) ||
++                     ((enabled & S5L_RX_TIMEOUT_EN) && (status & S5L_RX_TIMEOUT)));
++        return;
++    }
+     /*
+      * The Tx interrupt is always requested if the number of data in the
+      * transmit FIFO is smaller than the trigger level.
+@@ -288,6 +305,14 @@ static void exynos4210_uart_timeout_int(void *opaque)
+     trace_exynos_uart_rx_timeout(s->channel, s->reg[I_(UTRSTAT)],
+                                  s->reg[I_(UINTSP)]);
+
++    if (s->s5l_rx) {
++        if (!fifo8_is_empty(&s->rx)) {
++            s->reg[I_(UTRSTAT)] |= S5L_RX_TIMEOUT;
++            exynos4210_uart_update_irq(s);
++        }
++        return;
++    }
++
+     if ((s->reg[I_(UTRSTAT)] & UTRSTAT_Rx_BUFFER_DATA_READY) ||
+         (s->reg[I_(UCON)] & (1 << 11))) {
+         s->reg[I_(UINTSP)] |= UINTSP_RXD;
+@@ -345,6 +370,15 @@ static void exynos4210_uart_update_parameters(Exynos4210UartState *s)
+
+ static void exynos4210_uart_rx_timeout_set(Exynos4210UartState *s)
+ {
++    if (s->s5l_rx) {
++        if (s->reg[I_(UCON)] & S5L_RX_TIMEOUT_EN) {
++            timer_mod(s->fifo_timeout_timer,
++                      qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + s->wordtime);
++        } else {
++            timer_del(s->fifo_timeout_timer);
++        }
++        return;
++    }
+     if (s->reg[I_(UCON)] & 0x80) {
+         uint32_t timeout = ((s->reg[I_(UCON)] >> 12) & 0x0f) * s->wordtime;
+
+@@ -375,6 +409,12 @@ static void exynos4210_uart_write(void *opaque, hwaddr offset,
+         s->reg[I_(UFCON)] = val;
+         if (val & UFCON_Rx_FIFO_RESET) {
+             fifo8_reset(&s->rx);
++            if (s->s5l_rx) {
++                timer_del(s->fifo_timeout_timer);
++                s->reg[I_(UTRSTAT)] &= ~(UTRSTAT_Rx_BUFFER_DATA_READY |
++                                         S5L_RX_THRESHOLD | S5L_RX_TIMEOUT);
++                exynos4210_uart_update_irq(s);
++            }
+             s->reg[I_(UFCON)] &= ~UFCON_Rx_FIFO_RESET;
+             trace_exynos_uart_rx_fifo_reset(s->channel);
+         }
+@@ -408,6 +448,11 @@ static void exynos4210_uart_write(void *opaque, hwaddr offset,
+         exynos4210_uart_update_irq(s);
+         break;
+     case UTRSTAT:
++        if (s->s5l_rx) {
++            s->reg[I_(UTRSTAT)] &= ~(val & (S5L_RX_THRESHOLD | S5L_RX_TIMEOUT));
++            exynos4210_uart_update_irq(s);
++            break;
++        }
+         if (val & UTRSTAT_Rx_TIMEOUT) {
+             s->reg[I_(UTRSTAT)] &= ~UTRSTAT_Rx_TIMEOUT;
+         }
+@@ -427,6 +472,11 @@ static void exynos4210_uart_write(void *opaque, hwaddr offset,
+         exynos4210_uart_update_irq(s);
+         break;
+     case UCON:
++        s->reg[I_(UCON)] = val;
++        if (s->s5l_rx) {
++            exynos4210_uart_update_irq(s);
++        }
++        break;
+     case UMCON:
+     default:
+         s->reg[I_(offset)] = val;
+@@ -532,6 +582,10 @@ static void exynos4210_uart_receive(void *opaque, const uint8_t *buf, int size)
+         for (i = 0; i < size; i++) {
+             fifo8_push(&s->rx, buf[i]);
+         }
++        if (s->s5l_rx && fifo8_num_used(&s->rx) >=
++            exynos4210_uart_Rx_FIFO_trigger_level(s)) {
++            s->reg[I_(UTRSTAT)] |= S5L_RX_THRESHOLD;
++        }
+         exynos4210_uart_rx_timeout_set(s);
+     } else {
+         s->reg[I_(URXH)] = buf[0];
+@@ -652,6 +706,7 @@ static void exynos4210_uart_realize(DeviceState *dev, Error **errp)
+ }
+
+ static const Property exynos4210_uart_properties[] = {
++    DEFINE_PROP_BOOL("s5l-rx", Exynos4210UartState, s5l_rx, false),
+     DEFINE_PROP_CHR("chardev", Exynos4210UartState, chr),
+     DEFINE_PROP_UINT32("channel", Exynos4210UartState, channel, 0),
+     DEFINE_PROP_UINT32("rx-size", Exynos4210UartState, rx_capacity, 16),
+diff --git a/hw/intc/apple_aic.c b/hw/intc/apple_aic.c
+index ec7a3af..589d946 100644
+--- a/hw/intc/apple_aic.c
++++ b/hw/intc/apple_aic.c
+@@ -83,6 +83,7 @@ struct AppleAICState {
+     qemu_irq       irq_out;
+     bool          *enable;
+     bool          *pending;
++    bool          *level_input;
+     aic_version_t  version;
+     bool           has_ack_region;
+     size_t         r_iack;
+@@ -104,6 +105,9 @@ static void apple_aic_update_irqs(AppleAICState *aic) {
+             return;
+         }
+     }
++    if (aic->level_input) {
++        qemu_irq_lower(aic->irq_out);
++    }
+ }
+
+ static u64 aic_handle_eoi(AppleAICState *aic) {
+@@ -111,7 +115,13 @@ static u64 aic_handle_eoi(AppleAICState *aic) {
+     // more interrupts until this register returns 0.
+     for (size_t i = 0; i < aic->num_irqs; i++) {
+         if (aic->pending[i] && aic->enable[i]) {
+-            if (!aic->has_ack_region) aic->pending[i] = false;
++            if (aic->level_input && aic->level_input[i]) {
++                /* Reading EVENT masks a level source until the driver EOIs. */
++                aic->enable[i] = false;
++                apple_aic_update_irqs(aic);
++            } else if (!aic->has_ack_region) {
++                aic->pending[i] = false;
++            }
+             aic_log("aic: EOI for int num %zu\n", i);
+             return i | AIC_EOI_FLAG_VALID_INT;
+         }
+@@ -160,7 +170,9 @@ static void apple_aic_write(void *opaque, hwaddr offset, uint64_t value, unsigne
+         FOR_BITVEC_IN(offset, aic->r_ack_base, aic->r_ack_size) {
+             if (1 & (value >> i)) {
+                 aic_log("aic: acknowledging IRQ %ld\n", irqnum);
+-                aic->pending[irqnum] = false;
++                if (!aic->level_input || !aic->level_input[irqnum]) {
++                    aic->pending[irqnum] = false;
++                }
+             }
+         }
+     }
+@@ -171,10 +183,26 @@ static void apple_aic_write(void *opaque, hwaddr offset, uint64_t value, unsigne
+ static void apple_aic_irq_request(void *opaque, int n, int level) {
+     AppleAICState *aic = opaque;
+     aic_log("aic: interrupt %d taken (level %d)\n", n, level);
+-    if (level) aic->pending[n] = true;
++    if (level || (aic->level_input && aic->level_input[n])) {
++        aic->pending[n] = level;
++    }
+     apple_aic_update_irqs(aic);
+ }
+
++qemu_irq apple_aic_level_input(DeviceState *dev, unsigned int irq)
++{
++    AppleAICState *aic = APPLE_AIC(dev);
++
++    if (aic->version != AIC_V1 || irq >= aic->num_irqs) {
++        error_setg(&error_fatal, "expected AIC v1 with IRQ %u", irq);
++    }
++    if (!aic->level_input) {
++        aic->level_input = g_new0(bool, aic->num_irqs);
++    }
++    aic->level_input[irq] = true;
++    return qdev_get_gpio_in(dev, irq);
++}
++
+ static const MemoryRegionOps apple_aic_ops = {
+     .read  = apple_aic_read,
+     .write = apple_aic_write,
+diff --git a/include/hw/intc/apple_aic.h b/include/hw/intc/apple_aic.h
+index 04df723..363c693 100644
+--- a/include/hw/intc/apple_aic.h
++++ b/include/hw/intc/apple_aic.h
+@@ -12,3 +12,4 @@ typedef enum {
+ } aic_version_t;
+
+ DeviceState *apple_aic_create(struct dtree_node *aic_node, uint64_t iobase);
++qemu_irq apple_aic_level_input(DeviceState *dev, unsigned int irq);

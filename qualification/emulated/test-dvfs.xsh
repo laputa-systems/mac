@@ -1,23 +1,69 @@
-proc check(qemu: ProcessHandle, request: Str, hex = "") {
+proc exchange(qemu: ProcessHandle, request: Str) -> Result[Str] {
   let input = bytes.from_text(request + "\n")
   var sent = 0
   while sent < input.len() {
     sent += qemu.write_stdin(input[sent..])?
   }
-  let expected = if hex == "" { "OK" } else { "OK 0x" + "0000000000000000"[hex.byte_len()..] + hex }
   let reply = qemu.read_stdout_line(128)?
   guard reply != null else { fail f"{request}: QEMU closed qtest" }
-  let actual = reply as Str
+  reply as Str
+}
+
+proc check(qemu: ProcessHandle, request: Str, hex = "") {
+  let expected = if hex == "" { "OK" } else { "OK 0x" + "0000000000000000"[hex.byte_len()..] + hex }
+  let actual = exchange(qemu, request)?
   guard actual == expected else { fail f"{request}: expected {expected}, got {actual}" }
+}
+
+proc fill(q: ProcessHandle, fd: Int, data: Bytes, count: Int) {
+  guard unix.write_fd(fd, data)? == data.len() else { fail "short UART write" }
+  let deadline = time.monotonic()? + 5000000000
+  while exchange(q, "readl 0x235200018")? != f"OK 0x000000000000000{count}" {
+    guard time.monotonic()? < deadline else { fail f"expected {count} bytes in UART FIFO" }
+    time.sleep(10ms)
+  }
+}
+
+proc uart(q: ProcessHandle, socket: Path, enabled: Bool) {
+  let fd = unix.connect_stream(socket, timeout: 5s)?
+  defer unix.close_fd(fd)
+  check(q, "writel 0x235200004 0x0")
+  check(q, "writel 0x235200008 0x23")
+  check(q, "readl 0x235200010", "6")
+  fill(q, fd, b"abcdefg", 7)
+  check(q, "readl 0x235200010", "7")
+  fill(q, fd, b"h", 8)
+  check(q, "readl 0x235200010", if enabled { "17" } else { "7" })
+  # T8103 UART0 is AIC IRQ 605, word 18 bit 29.
+  check(q, "writel 0x23b1041c8 0x20000000")
+  check(q, "readl 0x23b102004", "0")
+  check(q, "writel 0x235200004 0x1000")
+  check(q, "readl 0x23b102004", if enabled { "1025d" } else { "0" })
+  check(q, "readl 0x23b102004", "0")
+  check(q, "writel 0x23b1041c8 0x20000000")
+  check(q, "readl 0x23b102004", if enabled { "1025d" } else { "0" })
+  check(q, "writel 0x235200010 0x10")
+  check(q, "readl 0x235200010", "7")
+  check(q, "writel 0x23b1041c8 0x20000000")
+  check(q, "readl 0x23b102004", "0")
+  for byte in ["61", "62", "63", "64", "65", "66", "67", "68"] {
+    check(q, "readl 0x235200024", byte)
+  }
+  check(q, "readl 0x235200018", "0")
+  check(q, "readl 0x235200010", "6")
 }
 
 proc exercise(m: Path, enabled: Bool) {
   let binary = e"QEMU_SPTM"?
-  let machine = if enabled { "darwin,t8103-dvfs=on" } else { "darwin" }
+  let machine = if enabled { "darwin,t8103-dvfs=on,t8103-uart=on" } else { "darwin" }
+  let socket = fp"{e"HOME"?}/.s/mac-uart-{process.current_pid()?}-{enabled}.sock"
+  socket.parent().mkdir()
+  guard !socket.exists() else { fail "expected a fresh UART socket" }
   let files = f"bootkc={m}/bootkc-trampoline.macho,dtree={m}/linux.adt,tc={m}/../tc.bin,ramdisk={m}/../ramdisk.bin"
   let argv = [binary, "-machine", f"{machine},{files},args=m01=1 serial=0", "-accel", "tcg", "-S",
     "-display", "none", "-qtest", "stdio", "-qtest-log", "/dev/null",
-    "-serial", "null", "-serial", "null", "-serial", "null", "-serial", "null", "-serial", "null"]
+    "-chardev", f"socket,id=uart,path={socket},server=on,wait=off", "-serial", "chardev:uart",
+    "-serial", "null", "-serial", "null", "-serial", "null", "-serial", "null"]
   let q = process.spawn_duplex(process.command_argv(binary, argv), 15s)?
   defer { q.cancel(signal: "TERM", kill_after: 2s) }
   for cluster in ["210e", "211e"] {
@@ -27,6 +73,7 @@ proc exercise(m: Path, enabled: Bool) {
   check(q, "writeq 0x210e20020 0x2005005")
   check(q, "readl 0x210e20020", if enabled { "5005" } else { "0" })
   check(q, "readl 0x210e20050", if enabled { "55" } else { "0" })
+  uart(q, socket, enabled)
   return unless enabled
 
   check(q, "readl 0x211e20050", "11")
@@ -69,5 +116,5 @@ proc exercise(m: Path, enabled: Bool) {
 cli main(control: Path) {
   exercise(control, false)
   exercise(control, true)
-  print "T8103 DVFS register checks passed"
+  print "T8103 DVFS and UART register checks passed"
 }

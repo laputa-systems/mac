@@ -37,6 +37,25 @@ proc start() {
   unix.exec(process.command_argv("/init", ["/init"], cwd: p"/"))
 }
 
+proc wait_for_status() {
+  let fd = unix.open_fd(console)?
+  defer unix.close_fd(fd)
+  console.write("XINIT READY\n")
+  let deadline = time.monotonic()? + 8000000000
+  let expected = b"status\n"
+  var line = b""
+  while line != expected {
+    let remaining = (deadline - time.monotonic()?) / 1000000
+    guard remaining > 0 and "readable" in unix.poll_fd(fd, ["readable"], timeout_ms: remaining)? else {
+      fail "serial status timeout"
+    }
+    let part = unix.read_fd(fd, expected.len() - line.len())?
+    guard !part.is_empty() else { fail "serial console closed" }
+    line = bytes.concat([line, part])
+    guard expected.starts_with(line) else { fail "unexpected serial request" }
+  }
+}
+
 proc observe(receipt: Str) {
   let deadline = time.monotonic()? + 60000000000
   let marker = p"/root/run/xinit/scanner.json"
@@ -57,7 +76,13 @@ proc observe(receipt: Str) {
     guard ["PPid:", "1"] in [line.fields() for line in status] else { fail "wrong scanner parent" }
     let roots = [line.fields() for line in p"/proc/self/mounts".read_lines()? if line.fields()[1] == "/root"]
     guard roots.len() == 1 and roots[0][2] == "ext4" and "ro" in roots[0][3].split(",") else { fail "expected read-only ext4" }
-    let report = json.encode({at_pagesz: page_size()?, receipt_sha256: receipt, pid1_exe: interpreter.display(),
+    wait_for_status()
+    let rows = [line.fields() for line in p"/proc/interrupts".read_lines()? if line.trim().ends_with("235200000.serial")]
+    guard rows.len() == 1 and rows[0][2..] == ["AIC", "66141", "Level", "235200000.serial"] else {
+      fail "missing T8103 UART0 interrupt"
+    }
+    let uart_irqs = rows[0][1] as Int
+    let report = json.encode({at_pagesz: page_size()?, uart_irqs, receipt_sha256: receipt, pid1_exe: interpreter.display(),
       pid1_argv: init[..3], scanner_pid: pid, scanner_argv: argv[..5], sig_enforce: "Y", loop_live: true, root_readonly: true})?
     console.write(f"XSH {report} END\n")
     return

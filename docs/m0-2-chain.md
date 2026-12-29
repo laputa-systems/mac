@@ -10,7 +10,7 @@ unmodified qemu-sptm binary. Keep their receipts and expected faults.
 Use the locked qemu-sptm checkout at
 `bad6336fb24211f8c4e8e946c259bd5b12417340`. Complete M0.1 first.
 In a separate clean checkout at `$QEMU_TREE`, build the optional
-machine property. Use the locked Aura Stage 2 and apple_m1 U-Boot
+machine properties. Use the locked Aura Stage 2 and apple_m1 U-Boot
 outputs from `bsp/aura/build.sh` and `bsp/u-boot/build.sh`. U-Boot
 needs AArch64 GNU ld for the BSS overlay. The runner checks the linked
 layout before starting the guest.
@@ -18,6 +18,7 @@ layout before starting the guest.
 ```sh
 export TMPDIR="$PWD/.work/tmp" XSH_MODULE_PATH="$PWD"
 git -C "$QEMU_TREE" apply "$PWD/qualification/emulated/patches/t8103-dvfs.patch"
+git -C "$QEMU_TREE" apply "$PWD/qualification/emulated/patches/t8103-uart.patch"
 (cd "$QEMU_TREE" && ./configure --target-list=aarch64-softmmu \
   --without-default-features --enable-tcg --enable-fdt=internal \
   --disable-werror --disable-docs && ninja -C build qemu-system-aarch64)
@@ -88,7 +89,7 @@ macsmc_hwmon, appledrm, aurora and drm_aurora, their dependency links
 and driver registration. The stock 19-module test remains separate.
 There is no SMC sensor, bound GPU, command submission or graphics output.
 
-## Serial observation of an immutable root
+## Two-way serial check of an immutable root
 
 Use the exact [28-package terminal disk](m1-m2.md) with the first
 partition at sector 2048 and length 968704 sectors. Extract a copy.
@@ -106,5 +107,24 @@ The initramfs loads the signed loop module with enforcement enabled,
 mounts ext4 read-only without journal replay and gives logs a tmpfs.
 PID 1 enters that root and executes its /init. A separate observer
 checks the executable, root, parentage and arguments of PID 1 and
-the xinit boot scanner. The serial result stops at scanner startup.
+the xinit boot scanner. Once the observer prints `XINIT READY`, the host
+sends `status` through UART0. The observer must read that exact line
+and report a positive interrupt count for `235200000.serial` on AIC
+event 66141 (IRQ type 1, source 605). Echo alone cannot satisfy the
+structured report. This request goes to the observer in the initramfs.
 It does not test an interactive login, persistent state or desktop.
+
+U-Boot polls the serial registers. On stock Darwin, UART0 has no
+interrupt connection and the Linux request times out even after the
+scanner starts. Only the terminal run enables `t8103-uart=on`.
+The model uses the T8103 device tree's AIC source, the S5L receive
+threshold and timeout flags in UTRSTAT, and write-one-to-clear
+acknowledgement. The short-line timeout is one modeled character time.
+There is no TX interrupt, DMA or physical timing qualification.
+
+The paused QTest uses the same UART FIFO with both properties off and
+on. With an eight-byte trigger, the seventh byte leaves the flag clear.
+The eighth sets it. Enabling interrupts exposes the pending level.
+Reading EVENT masks the source. Unmasking before clearing the status
+must report it again. Acknowledging UART0 then unmasking must leave
+EVENT empty. Reading all eight bytes checks FIFO ordering.

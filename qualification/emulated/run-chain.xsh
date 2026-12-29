@@ -4,7 +4,7 @@ use qualification.virtual.signature
 
 type Report = {at_pagesz: Int, expected: Int, accepted: Bool}
 type RootReport = {
-  at_pagesz: Int, loop_live: Bool, root_readonly: Bool, sig_enforce: Str, receipt_sha256: Str,
+  at_pagesz: Int, uart_irqs: Int, loop_live: Bool, root_readonly: Bool, sig_enforce: Str, receipt_sha256: Str,
   pid1_argv: List[Str], pid1_exe: Str, scanner_pid: Int, scanner_argv: List[Str],
 }
 const terminal_receipt = "c76b1a10cacc34e1883aa4ccd34207da841ecadadfbc1b5c0e2cc402a33c215c"
@@ -45,7 +45,7 @@ proc verify_boot(log: Path, uboot: Str, expected: Int) {
 proc verify_terminal(log: Path, uboot: Str) {
   let frame = result_frame(log, uboot)?
   let report = json.decode(frame)?.require_exact(RootReport)?
-  guard report.at_pagesz == 16384 and report.sig_enforce == "Y" and report.loop_live and report.root_readonly and
+  guard report.at_pagesz == 16384 and report.uart_irqs > 0 and report.sig_enforce == "Y" and report.loop_live and report.root_readonly and
       report.receipt_sha256 == terminal_receipt and report.pid1_exe == "/root/usr/bin/xsh" and
       report.pid1_argv == ["/bin/xsh", "--", "/init"] and report.scanner_pid > 1 and
       report.scanner_argv == ["/bin/xsh", "--", "/usr/bin/xinit", "scan", "boot"] else {
@@ -111,7 +111,7 @@ cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Pa
   if terminal_root != "" {
     let log = work / "terminal.log"
     let args = "XSH_LINUX_REAL=1 XSH_UNIX_REAL=1 LAPUTA_GENERATION_ID=current LAPUTA_BOOT_SERIAL=1"
-    darwin.boot(machine, .Booti(args, size), log)
+    darwin.boot(machine, .Booti(args, size), log, serial_status: true)
     verify_terminal(log, digest)
     return
   }
