@@ -155,3 +155,15 @@ the same pointer remains writable on both 16 KiB kernels. A 64 KiB
 load alignment alone does not establish runtime RELRO. Require new
 package builds or per-object runtime evidence before accepting any
 partial range in the desktop.
+
+Rebuilt against the Crabc `release-82def1ec` sysroot (static PIE
+startup and pthread page-size fixes), the same probe now fails
+earlier on both 16 KiB kernels: `getauxval(AT_PAGESZ)` is 16384 but
+`sysconf(_SC_PAGESIZE)` returns the hardcoded x86-64 4096. That is a
+Crabc defect, not a probe error; the fix reads the
+startup-published page size. Until its release supersedes
+`82def1ec`, do not credit this probe on 16 KiB kernels. The negative
+control above still stands. An XTTY binary built with Forge from
+the same release sysroot (`6c9ec492…`, RELRO ends at `0x5a0000`)
+passes startup on all three kernels; its closure check now admits
+the release mimalloc allocator object.
