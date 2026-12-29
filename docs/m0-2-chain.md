@@ -35,8 +35,11 @@ The hosted job downloads the ARM64 musl guest from the Stuff runtime
 manifest at `a1fb68bcb434d30b8a344a5634a6a921a43e1bc5` and verifies size
 and SHA-256 (`076ff856f5b4329e027e41e0eab0ebc0b30d77d97551040496a125df937e68b8`).
 The newer static PIE guest at XSH `09482c73` exits 127 on the 16 KiB
-kernel. The identical initrd works on 4 KiB virt. Remove the separate
-guest pin once the fleet runtime passes both decisions on 16 KiB.
+kernel. The identical initrd works on 4 KiB virt. Its startup code
+rounds the RELRO range to 4 KiB. A local relink with the
+[Crabc page-size fix](https://github.com/joshuarli/crabc/commit/6ce1f6ed973f3d390e49b88a4a05dedd08c170d4)
+passes both 16 KiB decisions. Remove the separate guest pin once
+the fleet release passes those decisions.
 
 The post-iBoot trampoline enters Stage 2 with a synthetic ADT, a
 reduced J274 FDT and gzip-compressed U-Boot. The loader initializes
