@@ -1,0 +1,240 @@
+diff --git a/hw/arm/apple_dvfs.c b/hw/arm/apple_dvfs.c
+new file mode 100644
+index 0000000..638feab
+--- /dev/null
++++ b/hw/arm/apple_dvfs.c
+@@ -0,0 +1,156 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#include "qemu/osdep.h"
++#include "hw/arm/apple_dvfs.h"
++#include "hw/core/sysbus.h"
++#include "migration/vmstate.h"
++#include "qapi/error.h"
++#include "qemu/log.h"
++
++#define TYPE_APPLE_DVFS "apple-t8103-dvfs"
++OBJECT_DECLARE_SIMPLE_TYPE(AppleDVFS, APPLE_DVFS)
++
++#define CMD 0x20
++#define STATUS 0x50
++#define SET BIT_ULL(25)
++#define PS1 0x1f
++#define PS2 0xf000
++#define CONTROLS (BIT_ULL(42) | BIT_ULL(22) | BIT_ULL(20))
++
++/* Aura's T8103 cluster initialization addresses relative to CLUSTER + 0x20000. */
++static const hwaddr config_offsets[] = {
++    0xf8, 0x20240, 0x20250, 0x240f8, 0x28400, 0x50210, 0x50218,
++};
++
++struct AppleDVFS {
++    SysBusDevice parent_obj;
++    MemoryRegion io;
++    unsigned int max_state;
++    uint64_t command;
++    uint64_t config[ARRAY_SIZE(config_offsets)];
++};
++
++static int config_index(hwaddr off)
++{
++    for (unsigned i = 0; i < ARRAY_SIZE(config_offsets); i++) {
++        if (off == config_offsets[i]) {
++            return i;
++        }
++    }
++    return -1;
++}
++
++static bool dvfs_accepts(void *opaque, hwaddr off, unsigned size, bool write,
++                         MemTxAttrs attrs)
++{
++    switch (off) {
++    case CMD:
++        return size == 8 || (!write && size == 4);
++    case STATUS:
++        return !write && size == 4;
++    case 0x50020:
++    case 0x50028:
++        /* No physical voltage calibration. P1's two words read zero. */
++        return !write && size == 8;
++    default:
++        return size == 8 && config_index(off) >= 0;
++    }
++}
++
++static uint64_t dvfs_read(void *opaque, hwaddr off, unsigned size)
++{
++    AppleDVFS *s = opaque;
++    unsigned int state = s->command & PS1;
++
++    /* T8103 STATUS reports the current and target levels in adjacent nibbles. */
++    if (off == STATUS) {
++        return (state << 4) | state;
++    }
++    if (off == CMD) {
++        return s->command;
++    }
++    int index = config_index(off);
++    return index < 0 ? 0 : s->config[index];
++}
++
++static void dvfs_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
++{
++    AppleDVFS *s = opaque;
++    unsigned int state = val & PS1;
++
++    if (off != CMD) {
++        s->config[config_index(off)] = val;
++        return;
++    }
++    if ((val & ~(SET | CONTROLS | PS1 | PS2)) ||
++        !state || state > s->max_state || ((val & PS2) >> 12) > s->max_state ||
++        (!(val & SET) && ((val ^ s->command) & (PS1 | PS2)))) {
++        qemu_log_mask(LOG_GUEST_ERROR, "T8103 DVFS invalid request 0x%"
++                      PRIx64 "\n", val);
++        return;
++    }
++    s->command = val & ~SET;
++}
++
++static const MemoryRegionOps dvfs_ops = {
++    .read = dvfs_read,
++    .write = dvfs_write,
++    .endianness = DEVICE_LITTLE_ENDIAN,
++    .valid = { .min_access_size = 4, .max_access_size = 8,
++               .accepts = dvfs_accepts },
++    .impl = { .min_access_size = 4, .max_access_size = 8 },
++};
++
++static void dvfs_reset(DeviceState *dev)
++{
++    AppleDVFS *s = APPLE_DVFS(dev);
++
++    s->command = 0x1001;
++    memset(s->config, 0, sizeof(s->config));
++}
++
++static const VMStateDescription vmstate_dvfs = {
++    .name = TYPE_APPLE_DVFS,
++    .version_id = 1,
++    .minimum_version_id = 1,
++    .fields = (const VMStateField[]) {
++        VMSTATE_UINT64(command, AppleDVFS),
++        VMSTATE_UINT64_ARRAY(config, AppleDVFS, ARRAY_SIZE(config_offsets)),
++        VMSTATE_END_OF_LIST()
++    },
++};
++
++static void dvfs_class_init(ObjectClass *klass, const void *data)
++{
++    DeviceClass *dc = DEVICE_CLASS(klass);
++
++    dc->user_creatable = false;
++    dc->vmsd = &vmstate_dvfs;
++    device_class_set_legacy_reset(dc, dvfs_reset);
++}
++
++static const TypeInfo dvfs_info = {
++    .name = TYPE_APPLE_DVFS,
++    .parent = TYPE_SYS_BUS_DEVICE,
++    .instance_size = sizeof(AppleDVFS),
++    .class_init = dvfs_class_init,
++};
++
++static void dvfs_register_types(void)
++{
++    type_register_static(&dvfs_info);
++}
++type_init(dvfs_register_types)
++
++void apple_dvfs_create(hwaddr base, unsigned int max_state)
++{
++    DeviceState *dev = qdev_new(TYPE_APPLE_DVFS);
++    SysBusDevice *bus = SYS_BUS_DEVICE(dev);
++    AppleDVFS *s = APPLE_DVFS(dev);
++
++    s->max_state = max_state;
++    memory_region_init_io(&s->io, OBJECT(dev), &dvfs_ops, s,
++                          TYPE_APPLE_DVFS, 0x50220);
++    sysbus_init_mmio(bus, &s->io);
++    sysbus_realize_and_unref(bus, &error_fatal);
++    sysbus_mmio_map(bus, 0, base);
++}
+diff --git a/hw/arm/darwin.c b/hw/arm/darwin.c
+index 246476d..7be0027 100644
+--- a/hw/arm/darwin.c
++++ b/hw/arm/darwin.c
+@@ -19,6 +19,7 @@
+ #include "xnu/apple_dtree.h"
+ #include "xnu/apple_regs.h"
+ #include "hw/arm/apple_amcc.h"
++#include "hw/arm/apple_dvfs.h"
+ #include "xnu/patch.h"
+ #include "xnu/macho.h"
+ #include "hw/intc/apple_aic.h"
+@@ -50,6 +51,7 @@ struct DarwinState {
+     ARMCPU                *cpu;
+     AMCCState             *amcc;
+     DeviceState           *aic;
++    bool                   t8103_dvfs;
+     struct xnu_boot_info   bootinfo;
+     qemu_irq               irqs[DARWIN_MACHINE_NUM_IRQS];
+ };
+@@ -274,6 +276,10 @@ static void darwin_init(MachineState *ms) {
+
+     init_sep(dt_root);
+     init_cpu_impl(dt_root);
++    if (s->t8103_dvfs) {
++        apple_dvfs_create(0x210e20000ULL, 5);
++        apple_dvfs_create(0x211e20000ULL, 15);
++    }
+
+     // M4 (T8132) asserts SME's max VQ len is this many.
+     // Specifically, rdsvl   x8, #0x1 must return 0x40.
+@@ -304,7 +310,19 @@ static void darwin_machine_init(MachineClass *mc) {
+     mc->default_cpu_type = ARM_CPU_TYPE_NAME("max");
+ }
+
++static bool darwin_get_dvfs(Object *obj, Error **errp)
++{
++    return DARWIN_MACHINE(obj)->t8103_dvfs;
++}
++
++static void darwin_set_dvfs(Object *obj, bool enabled, Error **errp)
++{
++    DARWIN_MACHINE(obj)->t8103_dvfs = enabled;
++}
++
+ static void darwin_machine_class_init(ObjectClass *oc, const void *data) {
++    object_class_property_add_bool(oc, "t8103-dvfs", darwin_get_dvfs,
++                                  darwin_set_dvfs);
+     MachineClass *mc = MACHINE_CLASS(oc);
+
+     object_class_property_add_str(oc, "bootkc", bootkc_darwin_class_get, bootkc_darwin_class_set);
+diff --git a/hw/arm/meson.build b/hw/arm/meson.build
+index 2a21540..cf856aa 100644
+--- a/hw/arm/meson.build
++++ b/hw/arm/meson.build
+@@ -114,6 +114,7 @@ arm_common_ss.add(files('boot.c'))
+
+ hw_common_arch += {'arm': arm_common_ss}
+
++arm_common_ss.add(files('apple_dvfs.c'))
+ arm_common_ss.add(files('darwin.c', 'xnuboot_sptm.c', 'xnu_patch.c', 'apple_regs.c', 'apple_dtree.c', 'apple_amcc.c', 'macho.c'))
+
+ arm_common_ss.add(custom_target('apple_regs_autogen.h',
+diff --git a/include/hw/arm/apple_dvfs.h b/include/hw/arm/apple_dvfs.h
+new file mode 100644
+index 0000000..9638fc1
+--- /dev/null
++++ b/include/hw/arm/apple_dvfs.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef HW_ARM_APPLE_DVFS_H
++#define HW_ARM_APPLE_DVFS_H
++
++#include "exec/hwaddr.h"
++
++void apple_dvfs_create(hwaddr base, unsigned int max_state);
++
++#endif

@@ -8,6 +8,8 @@ type Named = {name: Str}
 type Kernel = {artifacts: List[Payload]}
 type Payload = {name: Str, url: Str, sha256: Str}
 type Source = {source_url: Str, source_sha256: Str}
+type Asset = {url: Str, sha256: Str, size: Int}
+type Runtime = {targets: Map[Asset]}
 
 ## Hash one local artifact with SHA-256.
 export proc digest(file: Path) -> Result[Str, Error] {
@@ -36,6 +38,15 @@ proc fetch(file: Path, url: Str, expected: Str) {
 export proc emulator_source(file: Path) -> Result[Unit, Error] {
   let source = locked("qemu-sptm")?.require(Source)?
   fetch(file, source.source_url, source.source_sha256)
+}
+
+## Both hosts run the same ARM64 guest from the pinned Stuff checkout.
+export proc guest_xsh(file: Path) -> Result[Unit, Error] {
+  let runtime = toml.decode(p".work/guest-runtime/fleet/xsh-runtime.toml".read_text()?)?.require(Runtime)?
+  let asset = runtime.targets.get("aarch64-linux-musl")?
+  fetch(file, asset.url, asset.sha256)
+  guard fs.stat(file)?.size == asset.size else { fail "wrong guest XSH size" }
+  file.chmod(0o755)
 }
 
 ## Extract only the locked boot or board comparison inputs.
@@ -133,6 +144,16 @@ export proc aura_boot(tmp: Path, arch: Str, qemu: Str, aura: Path) -> Result[Uni
   }
 }
 
+## Check the armv8 start.S offsets in the actual apple_m1 image shipped to the guest.
+export pure uboot_layout(image: Bytes) -> Result[Unit, Error] {
+  let size = bytes.unpack_le(image, 8, offset: 72)?
+  let start = bytes.unpack_le(image, 8, offset: 80)?
+  let end = bytes.unpack_le(image, 8, offset: 88)?
+  guard size == image.len() and 96 <= start and start < end and end <= size else {
+    fail f"invalid U-Boot BSS overlay: start={start} end={end} size={size}"
+  }
+}
+
 ## Verify all three source builds against their receipts and board data.
 export proc bsp(tmp: Path, arch: Str) -> Result[Unit, Error] {
   let root = tmp / "m2-bsp"
@@ -152,7 +173,9 @@ export proc bsp(tmp: Path, arch: Str) -> Result[Unit, Error] {
     {log: digest(root / "uboot.log")?, uboot_bin: digest(binary)?, uboot_dtb: digest(dtb)?})
   let compatible = run.text fdtget $dtb / compatible
   guard "apple,j274" in compatible.fields() else { fail "wrong U-Boot board" }
-  guard binary.read_bytes()?.find(bytes.from_text("U-Boot ")) != null else { fail "missing U-Boot version" }
+  let image = binary.read_bytes()?
+  uboot_layout(image)
+  guard image.find(bytes.from_text("U-Boot ")) != null else { fail "missing U-Boot version" }
   let reference = distribution(tmp, false)?
   var dtbs: Map[Str] = {}
   for board in ["j274", "j313"] {

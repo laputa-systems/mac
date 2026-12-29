@@ -6,7 +6,8 @@ gates pass on both hosts. No QEMU changes or proprietary inputs are needed.
 The guest has one CPU, a synthetic T8103 device tree and a minimal
 initramfs. Linux enters directly. A separate handoff runs Aura up to
 payload discovery or a specific CPU frequency fault. Neither run
-executes U-Boot or the Laputa desktop.
+executes U-Boot or the Laputa desktop. The separate [M0.2 chain](m0-2-chain.md)
+enables an optional T8103 register model for Stage 2 and U-Boot.
 
 ## Reproduce
 

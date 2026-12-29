@@ -31,7 +31,8 @@ def io_reg(base, length):
 
 def build(firmware_version=None):
     cfg = CONFIG
-    aura = PROFILE == "aura"
+    chain = PROFILE == "chain"
+    aura = PROFILE == "aura" or chain
     fw = firmware_version or cfg["firmware_version"]
 
     memory_map = node(
@@ -43,9 +44,10 @@ def build(firmware_version=None):
         "chosen",
         [
             ("firmware-version", fw),
-            ("dram-base", (cfg["dram_base"], 0)),
-            ("dram-size", (cfg["dram_size"], 0)),
+            ("dram-base", struct.pack("<Q", cfg["dram_base"]) if chain else (cfg["dram_base"], 0)),
+            ("dram-size", struct.pack("<Q", cfg["dram_size"]) if chain else (cfg["dram_size"], 0)),
             *([("chip-id", 0x8103)] if aura else []),
+            *([("unique-chip-id", struct.pack("<Q", 1))] if chain else []),
         ],
         [memory_map],
     )
@@ -53,6 +55,7 @@ def build(firmware_version=None):
         "cpu0",
         [
             ("clock-frequency", cfg["cntfrq_hz"]),
+            *([("reg", 0), ("cpu-id", 0), ("state", "running")] if chain else []),
             ("cpu-impl-reg", io_reg(cfg["cpu_impl_base"], cfg["impl_len"])),
             ("cpm-impl-reg", io_reg(cfg["cpm_impl_base"], cfg["impl_len"])),
         ],
@@ -86,7 +89,13 @@ def build(firmware_version=None):
         cells = [("#address-cells", 2), ("#size-cells", 2)]
         ranges += struct.pack("<Q", cfg["aic_reg"] + cfg["aic_len"])
         identity = [("model", "Apple Mac mini (M1, 2020)"), ("target-type", "J274")]
-    arm_io = node("arm-io", [("ranges", ranges), *cells], [aic, uart0, qemuport0])
+    devices = [aic, uart0, qemuport0]
+    if chain:
+        ranges = struct.pack("<QQQ", 0, 0, 0x240000000)
+        identity.append(("serial-number", "SYNTHETIC-J274"))
+        identity.append(("manufacturer", "QEMU"))
+        devices.append(node("pmgr", [("reg", io_reg(0x23b700000, 0x80000))], []))
+    arm_io = node("arm-io", [("ranges", ranges), *cells], devices)
 
     root = node("root", [("compatible", fw), *cells, *identity], [chosen, cpus, arm_io])
     return root

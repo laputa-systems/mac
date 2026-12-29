@@ -48,6 +48,16 @@ test trampoline_rejects_unverified_images_before_packing [error, fs, process] {
   }
 }
 
+test uboot_relocation_keeps_code [error] {
+  let header = bytes.concat([b"\0".repeat(72)?, bytes.pack_le(128, 8)?])
+  let tail = bytes.concat([bytes.pack_le(112, 8)?, b"\0".repeat(32)?])
+  hosted.uboot_layout(bytes.concat([header, bytes.pack_le(96, 8)?, tail]))
+  for start in [0, 112, 120] {
+    assert hosted.uboot_layout(bytes.concat([header, bytes.pack_le(start, 8)?, tail])) is Err(_)
+  }
+  assert hosted.uboot_layout(header) is Err(_)
+}
+
 test bsp_receipt [error, fs] {
   let dir = p"qualification/emulated/receipts/threadripper"
   let id = "M2-BSP-002"

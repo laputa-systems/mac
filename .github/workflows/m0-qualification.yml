@@ -67,14 +67,24 @@ jobs:
         run: ../../.work/stuff/fleet/xsht test
       - run: sudo apt-get update
       - if: matrix.suite == 'emulated'
-        run: sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 libglib2.0-dev ninja-build pkg-config python3-venv python3-pip python3-setuptools python3-wheel zlib1g-dev
+        run: sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 libglib2.0-dev ninja-build pkg-config python3-venv python3-pip python3-setuptools python3-wheel zlib1g-dev binutils-aarch64-linux-gnu bc bison device-tree-compiler flex libssl-dev libelf-dev xz-utils
       - if: matrix.suite == 'bsp'
-        run: sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 bc bison device-tree-compiler flex libssl-dev libelf-dev
+        run: sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 binutils-aarch64-linux-gnu bc bison device-tree-compiler flex libssl-dev libelf-dev
       - uses: laputa-systems/buildlib/setup@e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660
         with:
           tools: kache
           lock: .work/stuff/.github/tools.lock.json
-      - name: Exercise UART, ADT, timers, AIC, Aura and Aurora Linux under TCG
+      - name: Select the static musl XSH guest for 16 KiB pages
+        if: matrix.suite == 'emulated'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: laputa-systems/stuff
+          ref: a1fb68bcb434d30b8a344a5634a6a921a43e1bc5
+          path: .work/guest-runtime
+          sparse-checkout: fleet/xsh-runtime.toml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check stock TCG, then boot Aura, U-Boot and Aurora with T8103 DVFS
         if: matrix.suite == 'emulated'
         env:
           PIP_NO_INDEX: '1'

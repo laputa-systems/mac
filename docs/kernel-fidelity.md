@@ -192,3 +192,8 @@ fail to resolve `macsmc_hwmon_fans_request`. The check requires the
 three loader errors and their corresponding kernel messages. No GPU
 module is counted as loaded. Establishing real cluster state, thermal
 ownership and GPU device behavior remains a hardware task.
+
+The [M0.2 domain comparison](m0-2-chain.md#cpu-domains-and-module-loading)
+separately supplies operating points and modeled registers to test
+frequency registration and signed dependencies. Retain the missing
+symbol checks on the stock machine.

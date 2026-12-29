@@ -64,7 +64,9 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   locked Aurora to PID 1 on both development hosts. AIC timer counts
   are nonzero. The separate Aura handoff reaches Stage 1 payload
   discovery. Development and Stage 2 both stop on the ECPU P-state
-  register. Keep device additions tied to an observed boot need.
+  register. The opt-in [M0.2 chain](m0-2-chain.md) runs Stage 2 through
+  U-Boot to Aurora and XSH. Storage discovery and Stage 1 loading are
+  open. Keep device additions tied to an observed boot need.
 - The [standalone ARM64 terminal](m1-m2.md) passes under
   HVF and TCG. Both Aurora kernels also pass the terminal on 16 KiB
   pages under TCG. Keep [the page-size negative control](virtual-page-size.md) and
@@ -76,8 +78,9 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   inventory. Repacking identical signed files is deterministic. Fresh
   builds still generate separate signing keys. The GPU modules require
   fan control through macsmc-hwmon and CPU frequency registration. The
-  synthetic T8103 lacks a CPU performance domain. Keep thermal controls
-  intact and qualify device behavior on hardware.
+  stock synthetic T8103 lacks a CPU performance domain. M0.2 supplies
+  one for a separate driver test. Keep thermal controls intact and
+  qualify SMC ownership and GPU device behavior on hardware.
 - The [Mesa musl runner](../qualification/emulated/mesa.md) checks the
   shim and AGX3 compiler. GCC and Clang pass all 3,208 cases on x86_64
   with the scalar channel patch. Retest the unpatched donor with both
