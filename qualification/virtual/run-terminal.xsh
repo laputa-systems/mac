@@ -1,8 +1,11 @@
 use aurora
 use profiles.qemu-tinyland-ghostty as ghostty
 use profiles.qemu-tinyland-terminal as terminal
+use profiles.qemu-workstation as workstation_profile
 use system.build
+use system.profile as system_profile
 use system.qemu
+use system.workstation_proof
 use vmlib.vm
 
 type Generation = {profile: Str, target: Str, generation_sha256: Str, artifacts: List[Package]}
@@ -28,7 +31,11 @@ proc prepare(dir: Path, modules: Path, seed: Path) -> Result[Path] {
   initrd
 }
 
-cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false) {
+cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false, workstation = "") {
+  let desktop = !workstation.is_empty()
+  guard !desktop or (!kiosk and payload.is_empty() and seed.is_empty() and build_dir.is_empty()) else {
+    fail "Workstation requires its own Laputa kernel and profile"
+  }
   guard payload.is_empty() == seed.is_empty() and (build_dir.is_empty() or !payload.is_empty()) else {
     fail "Aurora requires both the locked payload and the ARM64 seed"
   }
@@ -40,7 +47,7 @@ cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false) {
     print f"{digest}  {file}"
   }
   let generation = json.read(current / "generation.json")?.require(Generation)?
-  let profile = if kiosk { ghostty.profile } else { terminal.profile }
+  let profile = if desktop { workstation_profile.profile } else if kiosk { ghostty.profile } else { terminal.profile }
   guard generation.profile == profile.name and generation.target == "aarch64-linux-musl" else {
     fail f"expected ARM64 {profile.name}"
   }
@@ -48,8 +55,14 @@ cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false) {
   for app in ["tinyland", "ghostty-custom", "font-ttf-dejavu-sans"] {
     guard app in packages else { fail f"missing {app}" }
   }
-  guard "chromium" not in packages else { fail "unexpected browser dependency" }
-  if kiosk {
+  if desktop {
+    for app in system_profile.runtime_roots(profile, "aarch64") {
+      guard app in packages else { fail f"missing Workstation root {app}" }
+    }
+  } else {
+    guard "chromium" not in packages else { fail "unexpected browser dependency" }
+  }
+  if kiosk or desktop {
     guard "play" in packages and "ffmpeg" in packages else { fail "missing kiosk media packages" }
   } else {
     guard "play" not in packages else { fail "unexpected terminal dependency on Play" }
@@ -59,7 +72,13 @@ cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false) {
   let sock = fp"{e"HOME"?}/.s/mac-terminal-{process.current_pid()?}.sock"
   sock.parent().mkdir()
   let outputs = {...build.outputs(root), qmp_socket: sock}
-  if payload == "" {
+  if desktop {
+    let proof = workstation_proof.proof_disk(profile, fp"{workstation}", outputs.root)?
+    guard proof != null else { fail "missing Workstation proof disk" }
+    qemu.run_test(vm.qemu_config(target)?, profile, outputs, proof)
+    let windows = hash.digest_file(qemu.capture_path(outputs, "desktop-windows"), "sha256")?.hex()
+    print f"{windows}  screenshot-desktop-windows.ppm"
+  } else if payload == "" {
     qemu.run_test(vm.qemu_config(target)?, profile, outputs)
   } else {
     tempdir dir {
