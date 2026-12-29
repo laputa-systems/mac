@@ -74,11 +74,17 @@ export proc boot(dir: Path, image: Path, initrd: Path, cmdline: Str) -> Result[S
   let exited = vm.wait_exit(guest, time.monotonic()? + 180000000000)
   if exited is Err(_) { eprint (vm.qemu_log_text(guest.console_log, guest.qemu_log)?) }
   let status = exited?
-  let markers = guest.console_log.read_lines()? |> where .starts_with("XSH ")
-  guard status.ok and markers.len() == 1 else {
+  guard status.ok else {
     eprint (vm.qemu_log_text(guest.console_log, guest.qemu_log)?)
-    fail "expected one guest report and clean exit"
+    fail "expected clean guest exit"
   }
+  serial_report(guest.console_log)?
+}
+
+## Both machines frame the PID 1 result before requesting poweroff.
+export proc serial_report(log: Path) -> Result[Str, Error] {
+  let markers = log.read_lines()? |> where .starts_with("XSH ")
+  guard markers.len() == 1 else { fail "expected one guest report" }
   let frame = markers[0][4..].split(" END")
   guard frame.len() == 2 else { fail "incomplete serial report" }
   frame[0]

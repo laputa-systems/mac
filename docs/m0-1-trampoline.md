@@ -25,6 +25,12 @@ hashes and exits nonzero if any gate fails. It writes receipts under
 | M0.1-005 | Kernel starts /init and PID 1 emits its own sentinel |
 | M0.1-006 | Corrupt FDT magic, trampoline jump observed, QEMU alive without banner or sentinel after 45 seconds |
 
+The [optional XSH comparison](virtual-page-size.md#compare-the-apple-soc-boot)
+uses a larger, compressed initramfs. The entry assembly reserves its
+stack in the first 2 MiB at the trampoline load address. Keep it there
+until the branch to Linux. The next 48 MiB hold input bytes that the
+trampoline still needs to copy, including the end of the initramfs.
+
 ## Mesa musl lane
 
 [Host graphics qualification](../qualification/emulated/mesa.md)

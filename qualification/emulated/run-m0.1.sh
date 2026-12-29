@@ -141,23 +141,24 @@ fi
 init_entry=$("$PY" "$TOOLS/extract_flat.py" "$BUILD/init.linked" "$BUILD/init.flat") || die "init extract failed"
 "$PY" "$TOOLS/make_elf.py" "$BUILD/init.flat" "$init_entry" 0x200000 "$BUILD/init" >/dev/null
 "$PY" "$TOOLS/cpio_newc.py" "$BUILD/init" "$BUILD/initrd.cpio" >/dev/null
-INITRD_SIZE=$(wc -c <"$BUILD/initrd.cpio")
 ENTRY_OFF=$("$PY" "$TOOLS/image_entry.py" "$LINUX_IMAGE") || die "cannot parse kernel entry offset"
 BOOTARGS="console=ttySAC0,115200n8 earlycon loglevel=7"
-"$PY" "$TOOLS/fdt_edit.py" "$LINUX_DTB" "$BUILD/edited.dtb" "$BOOTARGS" "$INITRD_PHYS" "$INITRD_SIZE" >/dev/null
-"$PY" "$TOOLS/fdt_edit.py" "$LINUX_DTB" "$BUILD/corrupt.dtb" "$BOOTARGS" "$INITRD_PHYS" "$INITRD_SIZE" --corrupt-magic >/dev/null
-
 tramp_entry=$("$PY" "$TOOLS/extract_flat.py" "$BUILD/trampoline.bin" "$BUILD/trampoline.flat") || die "trampoline extract failed"
-"$PY" "$TOOLS/pack_trampoline.py" "$LINUX_IMAGE" "$BUILD/edited.dtb" "$BUILD/initrd.cpio" \
-    "$KERN_PHYS" "$FDT_PHYS" "$INITRD_PHYS" "$ENTRY_OFF" "$BUILD/blob.flat" >/dev/null \
-    || die "pack trampoline failed"
-"$PY" "$TOOLS/make_macho_trampoline.py" "$BUILD/trampoline.flat" "$tramp_entry" "$BUILD/blob.flat" "$BUILD/bootkc-trampoline.macho" >/dev/null \
-    || die "wrap macho failed"
-"$PY" "$TOOLS/pack_trampoline.py" "$LINUX_IMAGE" "$BUILD/corrupt.dtb" "$BUILD/initrd.cpio" \
-    "$KERN_PHYS" "$FDT_PHYS" "$INITRD_PHYS" "$ENTRY_OFF" "$BUILD/blob-corrupt.flat" >/dev/null \
-    || die "pack corrupt trampoline failed"
-"$PY" "$TOOLS/make_macho_trampoline.py" "$BUILD/trampoline.flat" "$tramp_entry" "$BUILD/blob-corrupt.flat" "$BUILD/bootkc-corrupt.macho" >/dev/null \
-    || die "wrap corrupt macho failed"
+
+pack_bootkc() {
+    name=$1
+    initrd=$2
+    args=$3
+    shift 3
+    "$PY" "$TOOLS/fdt_edit.py" "$LINUX_DTB" "$BUILD/$name.dtb" "$args" "$INITRD_PHYS" "$(wc -c <"$initrd")" "$@" >/dev/null
+    "$PY" "$TOOLS/pack_trampoline.py" "$LINUX_IMAGE" "$BUILD/$name.dtb" "$initrd" \
+        "$KERN_PHYS" "$FDT_PHYS" "$INITRD_PHYS" "$ENTRY_OFF" "$BUILD/blob-$name.flat" >/dev/null
+    "$PY" "$TOOLS/make_macho_trampoline.py" "$BUILD/trampoline.flat" "$tramp_entry" \
+        "$BUILD/blob-$name.flat" "$BUILD/bootkc-$name.macho" >/dev/null
+}
+
+pack_bootkc trampoline "$BUILD/initrd.cpio" "$BOOTARGS"
+pack_bootkc corrupt "$BUILD/initrd.cpio" "$BOOTARGS" --corrupt-magic
 
 M0_CASE_STARTED=$(date +%s)
 LOG="$BUILD/linux.uart0.log"
@@ -225,7 +226,18 @@ fi
 stop_qemu
 write_receipt M0.1-006 "$OUT6" "$BUILD/bootkc-corrupt.macho" "$BUILD/linux.adt" "$LOG" "negative control: corrupted FDT magic must not produce kernel banner"
 
-echo "run-m0.1: done; receipts in $RECEIPTS"
 for result in "$OUT1" "$OUT2" "$OUT3" "$OUT4" "$OUT5" "$OUT6"; do
     [ "$result" = pass_emulated ] || exit 1
 done
+
+if [ -n "${M0_PAGE_INITRD:-}" ]; then
+    xz -T1 -6 --check=crc32 -c "$M0_PAGE_INITRD" >"$BUILD/page.cpio.xz"
+    for expected in 16384 4096; do
+        pack_bootkc page "$BUILD/page.cpio.xz" "$BOOTARGS -- $expected"
+        LOG="$BUILD/page-$expected.log"
+        start_qemu "$BUILD/bootkc-page.macho" "$LOG" "$BUILD/page-$expected.stderr.log"
+        poll_token "$LOG" " END" 120 || die "missing XSH response for $expected"
+        stop_qemu
+    done
+fi
+echo "run-m0.1: done; receipts in $RECEIPTS"

@@ -40,3 +40,17 @@ structured report per successful QEMU exit. Both boots must measure
 {"accepted":true,"at_pagesz":16384,"expected":16384}
 {"accepted":false,"at_pagesz":16384,"expected":4096}
 ```
+
+## Compare the Apple SoC boot
+
+Append `--soc` to the same command on Threadripper with
+[qemu-sptm](m0-1-trampoline.md) built and `xz` available. The runner
+extracts the J274 DTB from the same verified archive, runs the six
+trampoline gates, then boots the same XSH initramfs twice on the Darwin
+machine. The host compresses the cpio with XZ and CRC32 to fit the
+48 MiB blob alongside the Image. The kernel unpacks it.
+
+The same two reports must appear in order on each machine. The Darwin
+machine has no poweroff device, so its harness stops QEMU after the
+serial response. The generic board still requires a clean QEMU exit.
+The XSH seed and the six minimal boot receipts are separate checks.
