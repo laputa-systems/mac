@@ -21,6 +21,10 @@ type Exchange = {expect: Bytes, send: Bytes}
 pure login_steps(password: Str) -> List[Exchange] {
   [
     {expect: b"login: ", send: b"serial\r"},
+    {expect: b"Password: ", send: b"invalid-fixture\r"},
+    {expect: b"Login incorrect", send: b""},
+    {expect: b"SERIAL REJECTED", send: b""},
+    {expect: b"login: ", send: b"serial\r"},
     {expect: b"Password: ", send: bytes.from_text(password + "\r")},
     {expect: b"\x1b]133;B\x07", send: b"xsh /check.xsh\r"},
     {expect: b"SERIAL USER 1000 ttySAC0", send: b""},

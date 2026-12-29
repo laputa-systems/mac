@@ -149,9 +149,17 @@ cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Pa
   if terminal {
     let log = work / "terminal.log"
     let args = "XSH_LINUX_REAL=1 XSH_UNIX_REAL=1 LAPUTA_GENERATION_ID=current LAPUTA_BOOT_SERIAL=1"
-    let session = if disk != null { darwin.DiskRoot(disk, password) } else { darwin.LoopRoot }
+    let staged = work / "terminal.img"
+    let session = if disk != null {
+      disk.copy(to: staged)
+      hosted.verify(staged, terminal_image)
+      darwin.DiskRoot(staged, password)
+    } else { darwin.LoopRoot }
     darwin.boot(machine, .Booti(args, size), log, terminal: session)
-    if disk != null { hosted.verify(disk, terminal_image) }
+    if disk != null {
+      hosted.verify(staged, terminal_image)
+      hosted.verify(disk, terminal_image)
+    }
     verify_terminal(log, digest, disk != null)
     if serial_login { print "pass_emulated interactive serial login and logout" }
     return

@@ -209,7 +209,9 @@ xsh qualification/emulated/run-chain.xsh -- "$TMPDIR/disk-source" "$QEMU_SPTM" \
   "$payload" "$seed/xsh" --terminal-disk "$disk" --serial-login --build-dir "$build"
 ```
 
-The runner checks the disk digest before and after QEMU. The guest
+The runner checks the disk digest before and after QEMU on both the
+input and a private copy. Only the copy is attached, so rotating a
+generation symlink cannot change the guest's disk. The guest
 requires 16 KiB pages, mandatory module signatures, a live
 `virtio_mmio` driver, a read-only disk, the expected first partition,
 read-only ext4 without replay, the pinned receipt and the same init and
@@ -223,7 +225,10 @@ Omit `--serial-login` for the observer alone. With it, the observer
 finishes the UART status check and gives the line to the generation's
 `getty`, `login` and `xshi`. A separate initramfs directory bind-mounts
 the generation's read-only `/usr` and supplies a disposable home and
-account database. Each run generates a new password. The test requires
+account database. Each run generates a new password. Before submitting
+it, the host sends an invalid fixture password and requires the login
+error and exit status 1. A new getty must then accept the generated
+password. The test requires
 the shell to execute a command under UID and GID 1000 on `ttySAC0`,
 return to the prompt and log out successfully. An echoed password
 fails the run. Treat the staging directory and UART log as private.
