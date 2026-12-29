@@ -28,6 +28,15 @@ COMMIT=$("$PY" "$ROOT/bsp/lock_entry.py" uboot-aurora commit)
 EXPECTED=$("$PY" "$ROOT/bsp/lock_entry.py" uboot-aurora source_sha256)
 ARCHIVE_URL=$("$PY" "$ROOT/bsp/lock_entry.py" uboot-aurora source_url)
 TARBALL="$ARTIFACTS/uboot.tar.gz"
+case "$#:${1:-}" in
+    0:) ;;
+    1:--emulated-virtio)
+        SRC_ROOT="$SRC_ROOT/virtio"
+        OUT="$OUT/virtio"
+        XCHAIN="$XCHAIN/virtio"
+        ;;
+    *) echo "usage: build.sh [--emulated-virtio]" >&2; exit 2 ;;
+esac
 SRCDIR="$SRC_ROOT/u-boot-$COMMIT"
 
 mkdir -p "$ARTIFACTS" "$SRC_ROOT" "$OUT" "$XCHAIN"
@@ -41,6 +50,17 @@ if [ "$ACTUAL" != "$EXPECTED" ]; then
 fi
 if [ ! -d "$SRCDIR" ]; then
     tar xzf "$TARBALL" -C "$SRC_ROOT"
+    if [ "${1:-}" = --emulated-virtio ]; then
+        patch -F 0 -d "$SRCDIR" -p1 < "$ROOT/bsp/u-boot/virtio-mmio.patch"
+    fi
+fi
+
+if [ "${1:-}" = --emulated-virtio ]; then
+    board=$("$PY" "$ROOT/bsp/sha256.py" "$SRCDIR/arch/arm/mach-apple/board.c")
+    if [ "$board" != 486fb7fbed7f12d49d03c149aba61dbe0eaf530b8268ec7d7170eefe0f18adc1 ]; then
+        echo "wrong emulator U-Boot memory map" >&2
+        exit 1
+    fi
 fi
 
 printf '#!/bin/sh\nexec kache clang --target=aarch64-linux-gnu "$@"\n' > "$XCHAIN/aarch64-linux-gnu-gcc"
@@ -70,6 +90,9 @@ make -C "$SRCDIR" distclean >/dev/null 2>&1 || true
 PATH="$XCHAIN:$PATH" make -C "$SRCDIR" LD="$UBOOT_LD" HOSTCC="kache cc" CROSS_COMPILE=aarch64-linux-gnu- apple_m1_defconfig
 scripts_config="$SRCDIR/scripts/config"
 "$scripts_config" --file "$SRCDIR/.config" --disable CONFIG_TOOLS_MKEFICAPSULE
+if [ "${1:-}" = --emulated-virtio ]; then
+    "$scripts_config" --file "$SRCDIR/.config" --enable VIRTIO_MMIO --enable VIRTIO_BLK --enable CMD_VIRTIO
+fi
 PATH="$XCHAIN:$PATH" make -C "$SRCDIR" -j"$JOBS" LD="$UBOOT_LD" HOSTCC="kache cc" CROSS_COMPILE=aarch64-linux-gnu- \
     u-boot.bin u-boot.dtb
 symbols=$("$XCHAIN/aarch64-linux-gnu-nm" -P "$SRCDIR/u-boot")

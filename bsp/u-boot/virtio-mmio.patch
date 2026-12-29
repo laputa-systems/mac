@@ -1,0 +1,11 @@
+--- a/arch/arm/mach-apple/board.c
++++ b/arch/arm/mach-apple/board.c
+@@ -39,0 +40,8 @@
++	{
++		/* qemu-sptm opt-in virtio-mmio transport */
++		.virt = 0x400000000,
++		.phys = 0x400000000,
++		.size = SZ_4K,
++		.attrs = PTE_BLOCK_MEMTYPE(MT_DEVICE_NGNRNE) |
++			 PTE_BLOCK_NON_SHARE | PTE_BLOCK_PXN | PTE_BLOCK_UXN
++	},
