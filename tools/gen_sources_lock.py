@@ -1,12 +1,14 @@
 import hashlib
 import json
-import os
-import subprocess
+from pathlib import Path
 import sys
+import tempfile
 import urllib.request
+import zipfile
 
 MANIFEST_URL = "https://raw.githubusercontent.com/aurora-silicon/alarm-aurora/e751ec18f64279985fdf6bbfc733e8939172fffb/sources.json"
 MANIFEST_COMMIT = "e751ec18f64279985fdf6bbfc733e8939172fffb"
+MANIFEST_SHA256 = "15bdb28cb2a2817904f959456452cd46480b5803253a527ab58ae2ab98a35c4a"
 MANIFEST_REPO = "https://github.com/aurora-silicon/alarm-aurora"
 
 CORE_ENTRIES = ["kernel-aurora", "aura", "uboot-aurora", "mesa-aurora"]
@@ -43,60 +45,47 @@ EXTRA_SOURCES = [
 ]
 
 
-def sha256_url(url):
+def verify_url(url: str, expected: str, members: dict[str, str]) -> str:
     h = hashlib.sha256()
     req = urllib.request.Request(url, headers={"User-Agent": "mac-sources-lock/1"})
-    with urllib.request.urlopen(req, timeout=600) as r:
+    with urllib.request.urlopen(req, timeout=600) as r, tempfile.TemporaryFile() as archive:
         while True:
             chunk = r.read(1 << 20)
             if not chunk:
                 break
             h.update(chunk)
+            if members:
+                archive.write(chunk)
+        if h.hexdigest() != expected:
+            raise ValueError(f"{url}: expected {expected}, got {h.hexdigest()}")
+        if members:
+            with zipfile.ZipFile(archive) as release:
+                for name, digest in members.items():
+                    if release.namelist().count(name) != 1:
+                        raise ValueError(f"{url}: expected one {name}")
+                    with release.open(name) as stream:
+                        if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                            raise ValueError(f"{url}: wrong digest for {name}")
     return h.hexdigest()
-
-
-def gh_license(repo):
-    spdx = ""
-    try:
-        out = subprocess.run(
-            ["gh", "api", f"repos/{repo}", "--jq", ".license.spdx_id"],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=True,
-        )
-        spdx = out.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        spdx = ""
-    if spdx and spdx != "NOASSERTION":
-        return spdx
-    for fname in ("LICENSE", "COPYING"):
-        try:
-            req = urllib.request.Request(
-                f"https://raw.githubusercontent.com/{repo}/HEAD/{fname}",
-                headers={"User-Agent": "mac-sources-lock/1"},
-            )
-            with urllib.request.urlopen(req, timeout=30) as r:
-                for line in r.read(4096).decode("utf-8", "replace").splitlines():
-                    line = line.strip()
-                    if line and not line.startswith("404"):
-                        return line
-        except OSError:
-            continue
-    return spdx or "unknown"
 
 
 def main():
     verify = "--verify-core" in sys.argv
+    lock_path = Path(__file__).resolve().parents[1] / "sources.lock"
+    reviewed = {entry["name"]: entry for entry in json.loads(lock_path.read_bytes())["entries"]}
     manifest_bytes = urllib.request.urlopen(
         urllib.request.Request(MANIFEST_URL, headers={"User-Agent": "mac-sources-lock/1"}),
         timeout=120,
     ).read()
-    manifest = json.loads(manifest_bytes)
     manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
+    if manifest_sha != MANIFEST_SHA256:
+        raise ValueError("Aurora manifest digest mismatch")
+    manifest = json.loads(manifest_bytes)
 
     entries = []
     for name, item in manifest.items():
+        if reviewed[name]["commit"] != item["commit"] or reviewed[name]["repository"] != item["repository"]:
+            raise ValueError(f"{name}: review the license for the new source")
         entry = {
             "name": name,
             "repository": item["repository"],
@@ -105,7 +94,7 @@ def main():
             "source_url": item["source_url"],
             "source_sha256": item["sha256"],
             "source_verified": False,
-            "license": gh_license(item["repository"].removeprefix("https://github.com/")),
+            "license": reviewed[name]["license"],
             "role": "aurora-matched-set",
             "core_bsp": name in CORE_ENTRIES,
         }
@@ -151,7 +140,7 @@ def main():
                 "repository": extra["repository"],
                 "commit": extra["commit"],
                 "source_url": url,
-                "source_sha256": None,
+                "source_sha256": reviewed[extra["name"]]["source_sha256"],
                 "source_verified": False,
                 "license": extra["license"],
                 "role": extra["role"],
@@ -164,15 +153,18 @@ def main():
             if not entry["core_bsp"]:
                 continue
             print(f"verify {entry['name']} source...", flush=True)
-            got = sha256_url(entry["source_url"])
-            entry["source_sha256"] = got
+            verify_url(entry["source_url"], entry["source_sha256"], {})
             entry["source_verified"] = True
             for art in entry.get("artifacts", []):
                 if "url" not in art:
                     continue
                 print(f"verify {entry['name']} artifact {art['name']}...", flush=True)
-                art["sha256"] = sha256_url(art["url"])
+                members = [member for member in entry["artifacts"]
+                           if "member" in member and member["name"].startswith(art["name"] + ":")]
+                verify_url(art["url"], art["sha256"], {m["member"]: m["sha256"] for m in members})
                 art["verified"] = True
+                for member in members:
+                    member["verified"] = True
 
     lock = {
         "schema": 1,
