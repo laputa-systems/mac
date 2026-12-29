@@ -77,6 +77,7 @@ kernel_make() {
 
 cp "$WORK/$DIST/config" "$SRCDIR/.config"
 if [ "$FULL_KERNEL" = "1" ]; then
+    export XSH_MODULE_PATH="$ROOT"
     kernel_make rustavailable olddefconfig
     APFS_EXPECTED=$("$XSH" "$VERIFY" -- "$SRCDIR" "$WORK/$DIST" "$WORK" "$RELEASE")
     cat "$WORK/toolchain"
@@ -104,9 +105,8 @@ if [ "$FULL_KERNEL" = "1" ]; then
     kernel_make M="$APFS" modules_install INSTALL_MOD_PATH="$WORK/stage" INSTALL_MOD_DIR=extra INSTALL_MOD_STRIP=1 DEPMOD=true
     printf 'extra/apfs.ko\n' >> "$WORK/stage/$MODULES/modules.order"
     depmod -ae -F "$SRCDIR/System.map" -b "$WORK/stage" "$RELEASE"
-    "$XSH" "$VERIFY" -- "$SRCDIR" "$WORK/$DIST" "$WORK/stage" "$RELEASE" --installed > "$WORK/modules.sha256"
     rm "$WORK/stage/$MODULES/build"
-    tar cf "$WORK/modules.tar" -C "$WORK/stage" lib
+    "$XSH" "$VERIFY" -- "$SRCDIR" "$WORK/$DIST" "$WORK/stage" "$RELEASE" --installed > "$WORK/modules.sha256"
     mv "$WORK/modules.tar" "$OUT/modules.tar"
     cp "$SRCDIR/certs/signing_key.x509" "$OUT/module-signing-cert.der"
     cp "$SRCDIR/.config" "$OUT/config"

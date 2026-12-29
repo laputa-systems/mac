@@ -8,7 +8,27 @@ export const drivers = [
   "kernel/drivers/hid/spi-hid/spi-hid-apple.ko", "kernel/sound/soc/apple/snd-soc-macaudio.ko", "extra/apfs.ko",
 ]
 
-proc verify(data: Bytes, cert: Path, dir: Path) {
+type Artifact = {name: Str, url: Str, sha256: Str}
+type Entry = {name: Str}
+type Kernel = {artifacts: List[Artifact]}
+type Lock = {entries: List[Any]}
+
+## Check the archive against the single locked Aurora payload and return its root.
+export proc payload_root(payload: Path) -> Result[Str, Error] {
+  let lock = json.read(p"sources.lock")?.require(Lock)?
+  let kernels = [e for e in lock.entries if e.require(Entry)?.name == "kernel-aurora"]
+  guard kernels.len() == 1 else { fail "expected one kernel-aurora" }
+  let artifacts = kernels[0].require(Kernel)?.artifacts |> where .name == "payload"
+  guard artifacts.len() == 1 else { fail "expected one kernel payload" }
+  let artifact = artifacts[0]
+  guard hash.digest_file(payload, "sha256")?.hex() == artifact.sha256 else { fail "wrong kernel payload" }
+  let base = fp"{artifact.url}".name().replace(".tar.xz", with: "")
+  print f"payload={artifact.sha256}"
+  base
+}
+
+## Verify a Linux detached CMS signature using only the provided public signer.
+export proc verify(data: Bytes, cert: Path, dir: Path) -> Result[Unit, Error] {
   let marker = b"~Module signature appended~\n"
   let end = data.len() - marker.len() - 12
   guard end > 0 and data.ends_with(marker) else { fail "missing module signature" }
@@ -19,7 +39,7 @@ proc verify(data: Bytes, cert: Path, dir: Path) {
   let body = dir / "module.elf"
   sig.write(data[end - size..end])
   body.write(data[..end - size])
-  let check = run.capture --text openssl cms -verify -binary -inform DER -in $sig -content $body -nointern -certfile $cert -CAfile $cert -purpose any -out /dev/null
+  let check = run.capture --text openssl cms -verify -binary -inform DER -in $sig -content $body -nointern -certfile $cert -CAfile $cert -no-CApath -no-CAstore -purpose any -out /dev/null
   guard check.status.ok else { fail check.stderr }
 }
 

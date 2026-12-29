@@ -2,25 +2,12 @@
 use signature
 use vmlib.vm
 
-type Artifact = {name: Str, url: Str, sha256: Str}
-type Entry = {name: Str}
-type Kernel = {artifacts: List[Artifact]}
-type Lock = {entries: List[Any]}
 type SeedFiles = {xsh: Str}
 type Seed = {arch: Str, files: SeedFiles}
 
 ## Check the archive against the single locked Aurora payload and return its root.
 export proc payload_root(payload: Path) -> Result[Str, Error] {
-  let lock = json.read(p"sources.lock")?.require(Lock)?
-  let kernels = [e for e in lock.entries if e.require(Entry)?.name == "kernel-aurora"]
-  guard kernels.len() == 1 else { fail "expected one kernel-aurora" }
-  let artifacts = kernels[0].require(Kernel)?.artifacts |> where .name == "payload"
-  guard artifacts.len() == 1 else { fail "expected one kernel payload" }
-  let artifact = artifacts[0]
-  guard hash.digest_file(payload, "sha256")?.hex() == artifact.sha256 else { fail "wrong kernel payload" }
-  let base = fp"{artifact.url}".name().replace(".tar.xz", with: "")
-  print f"payload={artifact.sha256}"
-  base
+  signature.payload_root(payload)?
 }
 
 ## The locked donor or a trusted build with the same configuration and inventory.

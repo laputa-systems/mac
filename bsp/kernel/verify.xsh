@@ -1,4 +1,5 @@
 use fidelity
+use packaging
 
 type Apfs = {commit: Str, sha256: Str}
 
@@ -22,16 +23,8 @@ cli main(source: Path, payload: Path, stage: Path, release: Str, installed = fal
     print $pin.sha256
     return
   }
-  let cert = (source / "certs/signing_key.x509").read_bytes()?
-  fidelity.check_image((source / "arch/arm64/boot/Image").read_bytes()?, bytes.from_text(config), cert)
-  let dir = fp"lib/modules/{release}"
-  let modules = stage / dir
-  let order = (payload / dir / "modules.order").read_text()?
-  fail "module list differs from payload" unless (modules / "modules.order").read_text()? == order
-  for row in order.trim().split("\n") {
-    let file = modules / row
-    let data = file.read_bytes()?
-    fidelity.check_module(data, file, release)
-    print f"{data.sha256().hex()}  {row}"
-  }
+  let order = (payload / f"lib/modules/{release}/modules.order").read_text()?
+  let manifest = packaging.manifest(source / "arch/arm64/boot/Image", source / "certs/signing_key.x509", config, order, stage, release)?
+  packaging.pack(stage, stage.parent() / "modules.tar")
+  print (manifest.trim())
 }

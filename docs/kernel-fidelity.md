@@ -19,7 +19,7 @@ The archive SHA-256 is
 On Debian Bookworm install the workflow's build dependencies including
 `gcc-aarch64-linux-gnu` and `libc6-dev-arm64-cross` for the
 `CONFIG_CC_CAN_LINK` probe. Use pahole v1.31 with its libbpf submodule.
-Set `LLVM_ROOT` and `PAHOLE_ROOT` to their installation prefixes and
+Use OpenSSL 3 with CMS support. Set `LLVM_ROOT` and `PAHOLE_ROOT` to their installation prefixes and
 `XSH` to the pinned Stuff runner (XSH `09482c73153eccec520994b47082c0489a7b83e7`).
 
 ```sh
@@ -58,9 +58,10 @@ byte for byte, including Rust, ARM64 16 KiB pages and platform drivers.
 The installed module order must match the payload, including AGX
 (`kernel/drivers/gpu/drm/asahi/aurora.ko`), DCP (`appledrm.ko`), NVMe,
 Wi-Fi, input, audio and `extra/apfs.ko`. Every module is checked for an
-AArch64 relocatable ELF header, name, release and appended signature
-marker. The public certificate must be embedded in the Image. These
-checks alone do not authenticate individual module signatures.
+AArch64 relocatable ELF header, name and release. The packager verifies
+every detached CMS signature with OpenSSL using the public certificate
+embedded in that Image. A missing module, an unlisted driver, a link
+or a signature failure stops packaging before it publishes a new tar.
 
 The output contains `Image`, `config`, `toolchain`, `modules.tar`,
 `modules.sha256`, the public `module-signing-cert.der` and Apple DTBs.
@@ -71,6 +72,37 @@ with the same environment to record hashes and the kernel log.
 Run `xsht test` from `bsp/kernel` for negative controls. This is a
 cross-build check. Native loading, GPU execution and binary reproducibility
 require separate evidence.
+
+## Verify and repack signed modules
+
+Run these checks from the checkout root. The donor check verifies the
+archive hash in `sources.lock`. The local check compares the resolved
+and embedded configuration and the installed module order to the donor.
+It recomputes `modules.sha256` after verifying every module. The optional
+`--output` writes a new modules archive to a fresh path.
+
+```sh
+export XSH_MODULE_PATH=$PWD
+payload=.work/tmp/artifacts/kernel-dist.tar.xz
+out=.work/tmp/m2-bsp/kernel
+scratch=$(mktemp -d .work/tmp/repack.XXXXXXXX)
+"$XSH" bsp/kernel/bundle.xsh -- "$payload"
+"$XSH" bsp/kernel/bundle.xsh -- "$payload" --build "$out" --output "$scratch/modules.tar"
+cmp "$out/modules.tar" "$scratch/modules.tar"
+```
+
+For identical signed files, paths and depmod indexes, XSH writes a
+byte-identical tar in sorted order with zero timestamps and owner IDs,
+mode 0755 directories and mode 0644 files. The check works on private
+staging copies. Older builds with host metadata can pass verification
+but differ on `cmp`. Repacking requires no private key.
+
+This does not establish reproducibility across fresh builds. Kbuild
+generates a new signing key and embeds its certificate. Build timestamps,
+debug paths and depmod output may also change. A trusted source of the
+Image and bundle digest is still required. Module signatures authenticate
+the signed objects, not the depmod indexes or the origin of the Image.
+The verifier does not change the kernel's trust store or test device I/O.
 
 ## Verify the signed platform set and exercise the guest loader
 

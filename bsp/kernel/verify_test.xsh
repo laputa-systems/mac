@@ -1,4 +1,6 @@
 use fidelity as verify
+use packaging
+use qualification.virtual.signature
 
 test release_libclang_must_match {
   let clang = "clang version 22.1.6 (upstream)"
@@ -34,6 +36,45 @@ test wrong_module_or_release_is_rejected {
   assert verify.check_module(module, p"appledrm.ko", "7.4.0-aurora26") is Err(_)
   assert verify.check_module(module, p"aurora.ko", "7.4.0") is Err(_)
   assert verify.check_module(unsigned, p"aurora.ko", "7.4.0-aurora26") is Err(_)
+}
+
+test reject_unlisted_or_linked_modules [fs, error] { |ctx|
+  let root = ctx.temp_root
+  let modules = root / "lib/modules/test"
+  modules.mkdir()
+  let file = modules / "aurora.ko"
+  file.write("fixture")
+  packaging.inventory(root, "test", ["aurora.ko"])
+  assert packaging.inventory(root, "test", []) is Err(_)
+  assert packaging.inventory(root, "test", ["aurora.ko", "aurora.ko"]) is Err(_)
+  (modules / ".unlisted.ko").write("fixture")
+  assert packaging.inventory(root, "test", ["aurora.ko"]) is Err(_)
+  (modules / ".unlisted.ko").remove()
+  (modules / "alias.ko").symlink(to: p"aurora.ko")
+  assert packaging.inventory(root, "test", ["aurora.ko", "alias.ko"]) is Err(_)
+}
+
+test canonical_module_tar [fs, error] { |ctx|
+  let root = ctx.temp_root
+  let modules = root / "lib/modules/test"
+  modules.mkdir()
+  let file = modules / "aurora.ko"
+  file.write("fixture", mode: 0o700)
+  packaging.pack(root, root / "a.tar")
+  file.chmod(0o600)
+  modules.chmod(0o700)
+  packaging.pack(root, root / "b.tar")
+  assert (root / "a.tar").read_bytes()? == (root / "b.tar").read_bytes()?
+  file.write("changed")
+  packaging.pack(root, root / "c.tar")
+  assert (root / "a.tar").read_bytes()? != (root / "c.tar").read_bytes()?
+}
+
+test signature_marker_alone_is_insufficient [fs, process, env, error] { |ctx|
+  let marker = b"~Module signature appended~\n"
+  let fake = bytes.concat([b"fixture", b"\x00\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00", marker])
+  assert signature.verify(fake, ctx.temp_root / "missing", ctx.temp_root) is Err(_)
+  assert !(ctx.temp_root / "signature.der").exists()?
 }
 
 proc prepare_runner(root: Path) -> Result[Path, Error] {
