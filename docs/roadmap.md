@@ -58,8 +58,26 @@ Canonical test IDs freeze at each epoch; per-case receipt includes exact source 
 
 Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/, bsp/{aura,u-boot,kernel,mesa,firmware}/, devices/j313/, profiles/, installer/, qualification/{virtual,emulated,replay,darwin,hardware}/, fixtures/, build.xsh, CI. Add only as implemented; no empty scaffolding for its own sake.
 
-Immediate next: M0 emulator feasibility and ARM64 desktop vertical slice in parallel; B/C/D/E/F begin independent ready work. No physical purchase prerequisite for M0–M2, no hardware claims until M3–M5.
+## Current qualification and open work
 
-Status: M0 complete (docs/m0-feasibility.md). M0.1 now boots the locked Aurora Image to /init with AIC timer interrupts and a corrupt-FDT control on Threadripper and M1 Max, without QEMU changes (docs/m0-1-trampoline.md). This covers a synthetic machine only.
-
-Status update (M1/M2 first tranche, docs/m1-m2.md): M1 aarch64 plans resolve for qemu-maintained on m1-max (pass_build); tinyland-ghostty blocked on x86_64-only Play, workstation on x86_64-only Chromium. M2-B source builds pass (Aura all variants, U-Boot apple_m1, kernel DTBs byte-identical for j274, kernel Image with documented CONFIG_RUST=n deviation). M2-D installer contracts pass on GPT fixtures, both hosts.
+- The unmodified [Darwin TCG experiment](m0-1-trampoline.md) boots
+  locked Aurora to PID 1 on both development hosts. AIC timer counts
+  are nonzero. Keep device additions tied to an observed boot need.
+- The [standalone ARM64 terminal](m1-m2.md) passes under
+  HVF and TCG. Require [the separate 16 KiB probe](virtual-page-size.md) and
+  retain the original kiosk and Workstation gates. Qualify upstream Play
+  and Chromium artifacts before changing either x86-only recipe.
+- [Kernel fidelity](kernel-fidelity.md) requires the distribution's
+  Rust configuration, toolchain, board DTBs and module list. Under
+  virt the CPU-frequency module rejects a non-Apple machine. AGX device
+  initialization remains untested. Establish a reproducible signing
+  and packaging path for the complete bundle.
+- The [Mesa musl runner](../qualification/emulated/mesa.md) checks the
+  shim and AGX3 compiler. Clang passes all 3,208 cases including the
+  generated FMA fixture. Resolve the GCC failures before qualifying GCC.
+- Keep the [installer](m1-m2.md) fixture-only. APFS free-space discovery,
+  disposable guest installation, recovery and native boot policy remain
+  open. Retain all input, audio safety and physical testing gates above.
+- Hosted amd64 and arm64 Linux run the real emulators and qualify
+  bootloader builds and DTBs. Keep full source kernel builds on
+  Threadripper until the release toolchain is available on hosted runners.

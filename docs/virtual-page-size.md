@@ -18,7 +18,7 @@ mkdir -p .work/tmp
 export TMPDIR="$PWD/.work/tmp"
 export XSH_MODULE_PATH="$PWD/../laputa"
 export PATH="$XSH_MODULE_PATH/.out/host/x86_64:$PATH"
-xsht check qualification/virtual/*xsh
+xsht check qualification/virtual/run-page-size.xsh qualification/virtual/page-size-init.xsh
 agent-admit --class qualification --name "mac-16k-$$" --memory-max 2G -- \
   xsh qualification/virtual/run-page-size.xsh -- \
   .work/tmp/artifacts/kernel-dist.tar.xz "$XSH_MODULE_PATH/.out/seed/aarch64"
