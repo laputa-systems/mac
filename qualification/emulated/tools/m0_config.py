@@ -39,6 +39,7 @@ PROFILES = {
     "default": {},
     "linux": LINUX_PROFILE,
     "aura": LINUX_PROFILE,
+    "chain": LINUX_PROFILE,
 }
 
 

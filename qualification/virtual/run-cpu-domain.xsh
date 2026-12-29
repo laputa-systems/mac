@@ -1,5 +1,6 @@
 use aurora
 use bsp.kernel.packaging
+use qualification.emulated.darwin
 
 proc stage_agx(modules: Path, root: Path) -> Result[List[Str]] {
   let deps = (modules / "modules.dep").read_lines()?
@@ -73,17 +74,41 @@ cli main(payload: Path, seed: Path, build = "") {
     let initrd = dir / "initrd"
     archive.create(initrd, root, [p"."], .Cpio)
     let work = dir / "soc"
+    let qemu = fp"{e"QEMU_SPTM"?}"
+    let dtb = board / "dtb/apple/t8103-j274.dtb"
     env ({
       M0_WORK: work.display(),
-      M0_DONOR_IMAGE: donor.display(),
-      M0_MODULE_INITRD: initrd.display(),
-      LINUX_IMAGE: image.display(),
-      LINUX_DTB: (board / "dtb/apple/t8103-j274.dtb").display(),
+      M0_RECEIPTS: f"{work}/receipts",
+      LINUX_IMAGE: donor.display(),
+      LINUX_DTB: dtb.display(),
     }) {
-      run sh qualification/emulated/run-m0.2.sh @extra
+      run sh qualification/emulated/run-m0.1.sh
     }
+    let flat = dir / "entry"
+    let entry = run.text python3 qualification/emulated/tools/extract_flat.py $work/m01/trampoline.bin $flat
+    let offset = entry.trim()
+    let start = run.text python3 qualification/emulated/tools/image_entry.py $image
+    let pc = start.trim()
+    let packed = dir / "initrd.xz"
+    run xz -T1 -6 --check=crc32 -c $initrd > $packed
+    let size = packed.metadata()?.size
     for mode in [NoDomain, NoOpp, Domain] {
-      check_boot(work / f"m02/{mode}.log", mode, expected)
+      let flags = match mode {
+        NoDomain => []
+        NoOpp => ["--cpu-domain-no-opp"]
+        Domain => ["--cpu-domain"]
+      }
+      let args = f"console=ttySAC0,115200n8 earlycon loglevel=7 module.sig_enforce=1 m02={mode}"
+      let tree = dir / "guest.dtb"
+      let blob = dir / "blob"
+      let kc = dir / "bootkc"
+      run python3 qualification/emulated/tools/fdt_edit.py $dtb $tree $args 0x809000000 $size @flags
+      run python3 qualification/emulated/tools/pack_trampoline.py $image $tree $packed 0x800000000 0x808000000 0x809000000 $pc $blob @extra
+      run python3 qualification/emulated/tools/make_macho_trampoline.py $flat $offset $blob $kc
+      let log = work / f"{mode}.log"
+      let machine = darwin.Machine(qemu:, kc:, adt: work / "m01/linux.adt", tc: work / "tc.bin", ramdisk: work / "ramdisk.bin")
+      darwin.boot(machine, .Direct, log)
+      check_boot(log, mode, expected)
     }
   }
 }

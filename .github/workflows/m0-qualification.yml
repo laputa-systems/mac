@@ -74,8 +74,6 @@ jobs:
         with:
           tools: kache
           lock: .work/stuff/.github/tools.lock.json
-      # Drop the separate guest pin once the host fleet's ARM64 Crabc
-      # release passes both page-size decisions as PID 1 on 16 KiB Aurora.
       - name: Select the static musl XSH guest for 16 KiB pages
         if: matrix.suite == 'emulated'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
