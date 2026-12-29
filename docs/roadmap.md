@@ -72,9 +72,12 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
 - The [standalone ARM64 terminal](m1-m2.md) passes under
   HVF and TCG. Both Aurora kernels also pass the terminal on 16 KiB
   pages under TCG. Keep [the page-size negative control](virtual-page-size.md) and
-  retain the original kiosk and Workstation gates. The existing ARM64
-  kiosk passes on three kernels with a local Play candidate. Qualify upstream Play
-  and Chromium artifacts before changing either x86-only recipe.
+  retain the original kiosk and Workstation gates. The ARM64 kiosk passes
+  on three kernels. The [68-package Workstation](m1-m2.md) passes on
+  Laputa's 4 KiB kernel with local Play and Chromium builds. Verify
+  published inputs before changing either x86-only recipe. The separate
+  browser profile still needs PDF capture and DevTools attachment under
+  TCG. Repeat the full desktop proof on 16 KiB pages.
 - [Kernel fidelity](kernel-fidelity.md) requires the distribution's
   Rust configuration, toolchain, board DTBs and complete signed module
   inventory. Repacking identical signed files is deterministic. Fresh
