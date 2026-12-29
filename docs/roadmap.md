@@ -62,7 +62,9 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
 
 - The unmodified [Darwin TCG experiment](m0-1-trampoline.md) boots
   locked Aurora to PID 1 on both development hosts. AIC timer counts
-  are nonzero. Keep device additions tied to an observed boot need.
+  are nonzero. The separate Aura handoff reaches Stage 1 payload
+  discovery. Development and Stage 2 both stop on the ECPU P-state
+  register. Keep device additions tied to an observed boot need.
 - The [standalone ARM64 terminal](m1-m2.md) passes under
   HVF and TCG. Both Aurora kernels also pass the terminal on 16 KiB
   pages under TCG. Keep [the page-size negative control](virtual-page-size.md) and

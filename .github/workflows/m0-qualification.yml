@@ -43,6 +43,7 @@ jobs:
     env:
       XSH_MODULE_PATH: ${{ github.workspace }}
       SUITE: ${{ matrix.suite }}
+      RUSTUP_TOOLCHAIN: nightly-2026-07-20
     permissions:
       contents: read
     steps:
@@ -66,23 +67,20 @@ jobs:
         run: ../../.work/stuff/fleet/xsht test
       - run: sudo apt-get update
       - if: matrix.suite == 'emulated'
-        run: sudo apt-get install -y --no-install-recommends clang-18 lld-18 libglib2.0-dev ninja-build pkg-config python3-venv python3-pip python3-setuptools python3-wheel zlib1g-dev
+        run: sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 libglib2.0-dev ninja-build pkg-config python3-venv python3-pip python3-setuptools python3-wheel zlib1g-dev
       - if: matrix.suite == 'bsp'
         run: sudo apt-get install -y --no-install-recommends clang-18 llvm-18 lld-18 bc bison device-tree-compiler flex libssl-dev libelf-dev
-      - if: matrix.suite == 'bsp'
-        uses: laputa-systems/buildlib/setup@e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660
+      - uses: laputa-systems/buildlib/setup@e8fc4e6f1d9f1e1f34ced0924faf5b3fbd363660
         with:
           tools: kache
           lock: .work/stuff/.github/tools.lock.json
-      - name: Exercise UART, ADT, timers, AIC and Aurora Linux boot under TCG
+      - name: Exercise UART, ADT, timers, AIC, Aura and Aurora Linux under TCG
         if: matrix.suite == 'emulated'
         env:
           PIP_NO_INDEX: '1'
         run: .work/stuff/fleet/xsh qualification/ci/qualify.xsh
       - name: Build Aura, U-Boot and Apple DTBs and verify signed donor modules
         if: matrix.suite == 'bsp'
-        env:
-          RUSTUP_TOOLCHAIN: nightly-2026-07-20
         run: .work/stuff/fleet/xsh qualification/ci/qualify.xsh
       - name: Verify all signed donor modules against the certificate in the Image
         if: matrix.suite == 'bsp'
