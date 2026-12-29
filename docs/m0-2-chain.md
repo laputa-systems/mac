@@ -58,6 +58,42 @@ measured AT_PAGESZ. This exercises serial input and output. Boot ROM,
 iBoot, storage discovery, Stage 1 payload loading, EFI and Apple boot
 policy are outside the test.
 
+## Stage 1 storage boundary
+
+With an ESP target configured, the locked Stage 1 reaches
+`nvme: Error getting NVMe node /arm-io/ans` followed by
+`chainload: NVME init failed`. The same image without a target reports
+no valid payload without attempting NVMe. Neither boot reads an ESP.
+The synthetic ADT has no ANS controller. Aura's storage path also
+requires a working controller, SART and RTKit before it can load the
+file. Adding a node alone cannot qualify discovery.
+
+To reproduce after the Stage 2 run above, use the locked Aura source
+at `$AURA_TREE`. Supply the fixture UUID only to a disposable copy.
+
+```sh
+c="$TMPDIR/chain"
+stage1="$TMPDIR/m2-bsp/aura/stage1/aura.bin"
+python3 "$AURA_TREE/tools/fill_stage1_config.py" --input "$stage1" \
+  --output "$c/configured.bin" --esp-partuuid 10000000-0000-4000-8000-000000000001
+cp "$stage1" "$c/empty.bin"
+for variant in empty configured; do
+  python3 qualification/emulated/tools/make_macho_trampoline.py \
+    "$c/entry" 0 "$c/$variant.bin" "$c/$variant.kc" --aura
+  agent-admit --class qualification --name "stage1-$$" --memory-max 3G -- \
+    timeout 5 "$QEMU_SPTM" \
+    -machine "darwin,t8103-dvfs=on,bootkc=$c/$variant.kc,dtree=$c/chain.adt,tc=$c/tc,ramdisk=$c/ramdisk,args=aura-console serial=0" \
+    -device loader,addr=0x201000000,data=0x804200000,data-len=8 \
+    -accel tcg -display none -serial "file:$c/$variant.log" \
+    -serial null -serial null -serial null -serial null -run-with exit-with-parent=on \
+    || test -s "$c/$variant.log" || exit 1
+done
+rg 'No valid payload|NVMe|NVME|Stage 1:' "$c/empty.log" "$c/configured.log"
+```
+
+The timeout stops the guest during its reboot countdown. Inspect both
+UART logs for the messages above. A timeout alone proves nothing.
+
 ## CPU domains and module loading
 
 The default Darwin machine still faults on Aura's CLUSTER_PSTATE read
@@ -116,6 +152,15 @@ and report a positive interrupt count for `235200000.serial` on AIC
 event 66141 (IRQ type 1, source 605). Echo alone cannot satisfy the
 structured report. This request goes to the observer in the initramfs.
 It does not test an interactive login, persistent state or desktop.
+
+The terminal generation has `getty` and `xshi`, but its inittab starts
+the scanner and proof launcher without a serial login service.
+The login applet is in `/usr/lib/xsh/core/login`, outside the usual
+executable search path. A separate canonical login fixture needs to
+connect the controlling terminal to the service, provision an unprivileged
+test account and give it exclusive UART input. Verify authentication,
+an interactive command under the expected UID and logout before counting
+that gate. Keep the observer test on its own boot.
 
 U-Boot polls the serial registers. On stock Darwin, UART0 has no
 interrupt connection and the Linux request times out even after the
