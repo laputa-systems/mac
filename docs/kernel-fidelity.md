@@ -6,6 +6,38 @@ It gives no kernel configuration, module or boot credit. The previous
 `CONFIG_RUST=n` Image lacks the Rust AGX driver and cannot qualify.
 `BSP_KERNEL_RUST=0` fails before the build.
 
+## Run the manual hosted check
+
+Select **Aurora full kernel** under GitHub Actions and run it on a
+trusted revision. [The workflow](../.github/workflows/full-kernel.yml)
+is manual only. It runs on the standard Ubuntu 24.04 amd64 runner.
+The push and pull request jobs still build the bootloaders and Apple
+DTBs on both host architectures.
+
+The full job uses the release tools below and verifies pahole commit
+`1f2805b6eef104df3125143c949b391f6122e5b9` and its libbpf submodule
+`374f7807e197ff35b5c234478e89fddd03e6d0ef`. It runs
+`bsp/kernel/build.sh` with `BSP_FULL_KERNEL=1` in a fresh directory.
+The job reopens the packaged modules with `bsp/kernel/bundle.xsh`,
+checks the complete inventory and manifest against the locked payload
+and built files, and verifies each CMS signature against the public
+certificate in the Image. It then rebuilds the archive and requires a
+byte-for-byte match. The log records artifact hashes. The build directory
+and its private signing key stay on the ephemeral runner.
+The workflow neither publishes artifacts nor populates a shared cache.
+
+[GitHub's standard public Linux runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+has four CPUs, 16 GB of RAM and 14 GB of advertised storage, with a
+[six-hour job limit](https://docs.github.com/en/actions/reference/limits).
+The local Ubuntu 24.04 test used 16.0 GiB for the source tree, debug
+objects, downloaded inputs and output. Rechecking the archive needs
+another 0.5 GiB for the extracted modules and second archive. After tool
+installation the job requires 17 GiB free on one executable, writable
+volume. It tries the workspace first, then a private directory on `/mnt`.
+If both are too small the job fails before compilation. Use the local
+build below on a larger filesystem.
+The job does not remove runner software or disable debug information.
+
 ## Reproduce the full build
 
 Use an isolated Linux x86-64 build environment with a fresh source directory.
