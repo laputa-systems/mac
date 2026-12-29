@@ -6,6 +6,38 @@ It gives no kernel configuration, module or boot credit. The previous
 `CONFIG_RUST=n` Image lacks the Rust AGX driver and cannot qualify.
 `BSP_KERNEL_RUST=0` fails before the build.
 
+## Run the manual hosted check
+
+Select **Aurora full kernel** under GitHub Actions and run it on a
+trusted revision. [The workflow](../.github/workflows/full-kernel.yml)
+is manual only. It runs on the standard Ubuntu 24.04 amd64 runner.
+The push and pull request jobs still build the bootloaders and Apple
+DTBs on both host architectures.
+
+The full job uses the release tools below and verifies pahole commit
+`1f2805b6eef104df3125143c949b391f6122e5b9` and its libbpf submodule
+`374f7807e197ff35b5c234478e89fddd03e6d0ef`. It runs
+`bsp/kernel/build.sh` with `BSP_FULL_KERNEL=1` in a fresh directory.
+The job reopens the packaged modules with `bsp/kernel/bundle.xsh`,
+checks the complete inventory and manifest against the locked payload
+and built files, and verifies each CMS signature against the public
+certificate in the Image. It then rebuilds the archive and requires a
+byte-for-byte match. The log records artifact hashes. The build directory
+and its private signing key stay on the ephemeral runner.
+The workflow neither publishes artifacts nor populates a shared cache.
+
+[GitHub's standard public Linux runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+has four CPUs, 16 GB of RAM and 14 GB of advertised storage, with a
+[six-hour job limit](https://docs.github.com/en/actions/reference/limits).
+The local Ubuntu 24.04 test used 16.0 GiB for the source tree, debug
+objects, downloaded inputs and output. Rechecking the archive needs
+another 0.5 GiB for the extracted modules and second archive. After tool
+installation the job requires 17 GiB free on one executable, writable
+volume. It tries the workspace first, then a private directory on `/mnt`.
+If both are too small the job fails before compilation. Use the local
+build below on a larger filesystem.
+The job does not remove runner software or disable debug information.
+
 ## Reproduce the full build
 
 Use an isolated Linux x86-64 build environment with a fresh source directory.
@@ -19,7 +51,7 @@ The archive SHA-256 is
 On Debian Bookworm install the workflow's build dependencies including
 `gcc-aarch64-linux-gnu` and `libc6-dev-arm64-cross` for the
 `CONFIG_CC_CAN_LINK` probe. Use pahole v1.31 with its libbpf submodule.
-Set `LLVM_ROOT` and `PAHOLE_ROOT` to their installation prefixes and
+Use OpenSSL 3 with CMS support. Set `LLVM_ROOT` and `PAHOLE_ROOT` to their installation prefixes and
 `XSH` to the pinned Stuff runner (XSH `09482c73153eccec520994b47082c0489a7b83e7`).
 
 ```sh
@@ -58,9 +90,10 @@ byte for byte, including Rust, ARM64 16 KiB pages and platform drivers.
 The installed module order must match the payload, including AGX
 (`kernel/drivers/gpu/drm/asahi/aurora.ko`), DCP (`appledrm.ko`), NVMe,
 Wi-Fi, input, audio and `extra/apfs.ko`. Every module is checked for an
-AArch64 relocatable ELF header, name, release and appended signature
-marker. The public certificate must be embedded in the Image. These
-checks alone do not authenticate individual module signatures.
+AArch64 relocatable ELF header, name and release. The packager verifies
+every detached CMS signature with OpenSSL using the public certificate
+embedded in that Image. A missing module, an unlisted driver, a link
+or a signature failure stops packaging before it publishes a new tar.
 
 The output contains `Image`, `config`, `toolchain`, `modules.tar`,
 `modules.sha256`, the public `module-signing-cert.der` and Apple DTBs.
@@ -71,6 +104,37 @@ with the same environment to record hashes and the kernel log.
 Run `xsht test` from `bsp/kernel` for negative controls. This is a
 cross-build check. Native loading, GPU execution and binary reproducibility
 require separate evidence.
+
+## Verify and repack signed modules
+
+Run these checks from the checkout root. The donor check verifies the
+archive hash in `sources.lock`. The local check compares the resolved
+and embedded configuration and the installed module order to the donor.
+It recomputes `modules.sha256` after verifying every module. The optional
+`--output` writes a new modules archive to a fresh path.
+
+```sh
+export XSH_MODULE_PATH=$PWD
+payload=.work/tmp/artifacts/kernel-dist.tar.xz
+out=.work/tmp/m2-bsp/kernel
+scratch=$(mktemp -d .work/tmp/repack.XXXXXXXX)
+"$XSH" bsp/kernel/bundle.xsh -- "$payload"
+"$XSH" bsp/kernel/bundle.xsh -- "$payload" --build "$out" --output "$scratch/modules.tar"
+cmp "$out/modules.tar" "$scratch/modules.tar"
+```
+
+For identical signed files, paths and depmod indexes, XSH writes a
+byte-identical tar in sorted order with zero timestamps and owner IDs,
+mode 0755 directories and mode 0644 files. The check works on private
+staging copies. Older builds with host metadata can pass verification
+but differ on `cmp`. Repacking requires no private key.
+
+This does not establish reproducibility across fresh builds. Kbuild
+generates a new signing key and embeds its certificate. Build timestamps,
+debug paths and depmod output may also change. A trusted source of the
+Image and bundle digest is still required. Module signatures authenticate
+the signed objects, not the depmod indexes or the origin of the Image.
+The verifier does not change the kernel's trust store or test device I/O.
 
 ## Verify the signed platform set and exercise the guest loader
 
@@ -98,8 +162,24 @@ archive or build directory.
 
 On Threadripper both guests reported signature enforcement enabled and
 19 live modules in /proc/modules. The guest loads DCP, NVMe, Wi-Fi,
-SPI HID, audio, APFS and their dependencies. The two AGX dependency
-lists include macsmc-hwmon and apple-soc-cpufreq. The latter explicitly
-returns ENODEV without an apple,arm-platform device tree. The guest
-requires that refusal on virt. Neither GPU module is counted as loaded.
-Driver registration alone gives no device or rendering evidence.
+SPI HID, audio, APFS and their dependencies. Removing the last byte of
+the signature marker from a copy of the CPU frequency module must cause
+the guest kernel to reject it with EKEYREJECTED. The original signed
+module must reach initialization and return ENODEV.
+
+Add `--soc` to the first command to compare the same initramfs on
+virt and the [Darwin trampoline](m0-1-trampoline.md). This needs the
+unpatched qemu-sptm build and XZ. The trampoline only accepts the locked
+distribution Image. On virt there is no `apple,arm-platform` root.
+On the synthetic T8103, the driver reaches
+`apple_soc_cpufreq_find_cluster`. The minimal CPU node has no
+`performance-domains` reference, so cluster lookup returns ENOENT and
+CPU frequency registration fails. The comparison requires this precise
+diagnostic on T8103 and its absence on virt.
+
+In both guests, loading `macsmc_hwmon` then fails to resolve
+`apple_soc_cpufreq_set_thermal_owner`. Both `aurora` and `drm_aurora`
+fail to resolve `macsmc_hwmon_fans_request`. The check requires the
+three loader errors and their corresponding kernel messages. No GPU
+module is counted as loaded. Establishing real cluster state, thermal
+ownership and GPU device behavior remains a hardware task.

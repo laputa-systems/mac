@@ -69,16 +69,20 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   retain the original kiosk and Workstation gates. Qualify upstream Play
   and Chromium artifacts before changing either x86-only recipe.
 - [Kernel fidelity](kernel-fidelity.md) requires the distribution's
-  Rust configuration, toolchain, board DTBs and module list. Under
-  virt the CPU-frequency module rejects a non-Apple machine. AGX device
-  initialization remains untested. Establish a reproducible signing
-  and packaging path for the complete bundle.
+  Rust configuration, toolchain, board DTBs and complete signed module
+  inventory. Repacking identical signed files is deterministic. Fresh
+  builds still generate separate signing keys. The GPU modules require
+  fan control through macsmc-hwmon and CPU frequency registration. The
+  synthetic T8103 lacks a CPU performance domain. Keep thermal controls
+  intact and qualify device behavior on hardware.
 - The [Mesa musl runner](../qualification/emulated/mesa.md) checks the
-  shim and AGX3 compiler. Clang passes all 3,208 cases including the
-  generated FMA fixture. Resolve the GCC failures before qualifying GCC.
+  shim and AGX3 compiler. GCC and Clang pass all 3,208 cases on x86_64
+  with the scalar channel patch. Retest the unpatched donor with both
+  compilers before retiring the patch. Rendered AGX pixels remain open.
 - Keep the [installer](m1-m2.md) fixture-only. APFS free-space discovery,
   disposable guest installation, recovery and native boot policy remain
   open. Retain all input, audio safety and physical testing gates above.
-- Hosted amd64 and arm64 Linux run the real emulators and qualify
-  bootloader builds and DTBs. Keep full source kernel builds on
-  Threadripper until the release toolchain is available on hosted runners.
+- Hosted amd64 and arm64 Linux run the emulators, qualify bootloader
+  builds and DTBs, and verify the complete signed donor inventory.
+  Keep Threadripper primary for full builds and compare hosted results
+  against the same kernel configuration and packaging checks.

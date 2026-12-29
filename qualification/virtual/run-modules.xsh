@@ -30,12 +30,35 @@ proc stage_modules(modules: Path, root: Path) -> Result[List[Str]] {
       plan = [@plan, file]
     }
   }
-  (modules / "kernel/drivers/cpufreq/apple-soc-cpufreq.ko").copy(to: dest / "apple-soc-cpufreq.ko")
+  for rel in ["cpufreq/apple-soc-cpufreq", "hwmon/macsmc-hwmon", "gpu/drm/asahi/aurora", "gpu/drm/aurora/drm_aurora"] {
+    let driver = modules / f"kernel/drivers/{rel}.ko"
+    driver.copy(to: dest / driver.name())
+  }
+  let signed = (dest / "apple-soc-cpufreq.ko").read_bytes()?
+  (dest / "unsigned.ko").write(signed[..signed.len() - 1])
   (root / "plan").write_lines(plan)
   [s.replace(".ko", with: "").replace("-", with: "_") for s in plan]
 }
 
-cli main(payload: Path, seed: Path, build = "") {
+proc check_loader(log: Path, apple: Bool) {
+  let lines = [line.trim() for line in log.read_lines()?]
+  let cluster = "cpu cpu0: apple_soc_cpufreq_init: failed to get cluster info: -2"
+  let probes = [
+    "Loading of unsigned module is rejected",
+    "macsmc_hwmon: Unknown symbol apple_soc_cpufreq_set_thermal_owner (err -2)",
+    "aurora: Unknown symbol macsmc_hwmon_fans_request (err -2)",
+    "drm_aurora: Unknown symbol macsmc_hwmon_fans_request (err -2)",
+  ]
+  for probe in [@probes, cluster] {
+    let hits = [line for line in lines if line.ends_with(f"] {probe}")]
+    let want = if probe == cluster and !apple { 0 } else { 1 }
+    guard hits.len() == want else { fail f"expected {want} instance(s) of {probe}, got {hits.len()}" }
+    if want == 1 { print $probe }
+  }
+}
+
+cli main(payload: Path, seed: Path, build = "", soc = false) {
+  guard !soc or build == "" else { fail "the trampoline requires the locked distribution Image" }
   tempdir dir {
     let {image, modules} = aurora.bundle(dir, payload, build)?
     let root = dir / "root"
@@ -43,9 +66,27 @@ cli main(payload: Path, seed: Path, build = "") {
     let expected = stage_modules(modules, root)?
     let initrd = dir / "initrd"
     archive.create(initrd, root, [p"."], .Cpio)
-    let frame = aurora.boot(dir, image, initrd, "module.sig_enforce=1")?
+    let frame = aurora.boot(dir, image, initrd, "module.sig_enforce=1 loglevel=7 panic=-1")?
+    check_loader(dir / "serial", false)
     let live = json.decode(frame)?.require(List[Str])?
     guard live == expected else { fail f"unexpected modules {frame}" }
     print $frame
+    if soc {
+      let work = dir / "soc"
+      env ({
+        M0_WORK: work.display(),
+        M0_RECEIPTS: f"{work}/receipts",
+        M0_MODULE_INITRD: initrd.display(),
+        LINUX_IMAGE: image.display(),
+        LINUX_DTB: (image.parent() / "dtb/apple/t8103-j274.dtb").display(),
+      }) {
+        run sh qualification/emulated/run-m0.1.sh
+      }
+      let log = work / "m01/modules.log"
+      check_loader(log, true)
+      let apple = aurora.serial_report(log)?
+      guard json.decode(apple)?.require(List[Str])? == expected else { fail f"unexpected SoC modules {apple}" }
+      print $apple
+    }
   }
 }

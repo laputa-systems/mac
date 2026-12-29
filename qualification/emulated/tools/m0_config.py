@@ -24,7 +24,7 @@ BASE_CONFIG = {
 
 LINUX_PROFILE = {
     "dram_size": 0x200000000,
-    "macho_vmsize": 0x3000000,
+    "macho_vmsize": 0x3800000,
     "iobase": 0,
     "uart0_reg": 0x235200000,
     "qemuport0_reg": 0x235208000,

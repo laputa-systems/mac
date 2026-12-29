@@ -12,7 +12,7 @@ LC_UNIXTHREAD = 0x5
 ARM_THREAD_STATE = 1
 FILEOFF = 0x1000
 CODE_VMSIZE = 0x200000
-BLOB_VMSIZE = 0x3000000
+BLOB_VMSIZE = get_config("linux")["macho_vmsize"]
 
 
 def segment_command(name, vmaddr, vmsize, fileoff, filesize):
