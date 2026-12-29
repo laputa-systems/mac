@@ -240,4 +240,12 @@ if [ -n "${M0_PAGE_INITRD:-}" ]; then
         stop_qemu
     done
 fi
+if [ -n "${M0_MODULE_INITRD:-}" ]; then
+    xz -T1 -6 --check=crc32 -c "$M0_MODULE_INITRD" >"$BUILD/modules.cpio.xz"
+    pack_bootkc modules "$BUILD/modules.cpio.xz" "$BOOTARGS module.sig_enforce=1"
+    LOG="$BUILD/modules.log"
+    start_qemu "$BUILD/bootkc-modules.macho" "$LOG" "$BUILD/modules.stderr.log"
+    poll_token "$LOG" " END" 180 || { tail -40 "$LOG" >&2; die "missing XSH module report"; }
+    stop_qemu
+fi
 echo "run-m0.1: done; receipts in $RECEIPTS"

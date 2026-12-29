@@ -130,8 +130,24 @@ archive or build directory.
 
 On Threadripper both guests reported signature enforcement enabled and
 19 live modules in /proc/modules. The guest loads DCP, NVMe, Wi-Fi,
-SPI HID, audio, APFS and their dependencies. The two AGX dependency
-lists include macsmc-hwmon and apple-soc-cpufreq. The latter explicitly
-returns ENODEV without an apple,arm-platform device tree. The guest
-requires that refusal on virt. Neither GPU module is counted as loaded.
-Driver registration alone gives no device or rendering evidence.
+SPI HID, audio, APFS and their dependencies. Removing the last byte of
+the signature marker from a copy of the CPU frequency module must cause
+the guest kernel to reject it with EKEYREJECTED. The original signed
+module must reach initialization and return ENODEV.
+
+Add `--soc` to the first command to compare the same initramfs on
+virt and the [Darwin trampoline](m0-1-trampoline.md). This needs the
+unpatched qemu-sptm build and XZ. The trampoline only accepts the locked
+distribution Image. On virt there is no `apple,arm-platform` root.
+On the synthetic T8103, the driver reaches
+`apple_soc_cpufreq_find_cluster`. The minimal CPU node has no
+`performance-domains` reference, so cluster lookup returns ENOENT and
+CPU frequency registration fails. The comparison requires this precise
+diagnostic on T8103 and its absence on virt.
+
+In both guests, loading `macsmc_hwmon` then fails to resolve
+`apple_soc_cpufreq_set_thermal_owner`. Both `aurora` and `drm_aurora`
+fail to resolve `macsmc_hwmon_fans_request`. The check requires the
+three loader errors and their corresponding kernel messages. No GPU
+module is counted as loaded. Establishing real cluster state, thermal
+ownership and GPU device behavior remains a hardware task.

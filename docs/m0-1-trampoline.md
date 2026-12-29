@@ -28,8 +28,12 @@ hashes and exits nonzero if any gate fails. It writes receipts under
 The [optional XSH comparison](virtual-page-size.md#compare-the-apple-soc-boot)
 uses a larger, compressed initramfs. The entry assembly reserves its
 stack in the first 2 MiB at the trampoline load address. Keep it there
-until the branch to Linux. The next 48 MiB hold input bytes that the
+until the branch to Linux. The next 56 MiB hold input bytes that the
 trampoline still needs to copy, including the end of the initramfs.
+The [signed module comparison](kernel-fidelity.md#verify-the-signed-platform-set-and-exercise-the-guest-loader)
+needs about 51.4 MiB for the Image, FDT and compressed initramfs combined.
+Both the packer and Mach-O writer use the same limit. At the current
+load address the reserved span ends at 0x807a00000, before the FDT.
 
 ## Mesa musl lane
 

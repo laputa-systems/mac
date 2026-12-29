@@ -48,7 +48,7 @@ Append `--soc` to the same command on Threadripper with
 extracts the J274 DTB from the same verified archive, runs the six
 trampoline gates, then boots the same XSH initramfs twice on the Darwin
 machine. The host compresses the cpio with XZ and CRC32 to fit the
-48 MiB blob alongside the Image. The kernel unpacks it.
+56 MiB blob alongside the Image. The kernel unpacks it.
 
 The same two reports must appear in order on each machine. The Darwin
 machine has no poweroff device, so its harness stops QEMU after the
