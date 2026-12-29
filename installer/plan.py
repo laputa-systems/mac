@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 import stat
 import struct
 import sys
@@ -268,6 +269,11 @@ def write_snapshot(path: str, snapshot_path: str, regions: list[tuple[int, int]]
             out.write(read_exact(f, offset, size))
         out.flush()
         os.fsync(out.fileno())
+    directory = os.open(Path(snapshot_path).absolute().parent, os.O_RDONLY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def restore_snapshot(path: str, snapshot_path: str) -> None:
@@ -286,6 +292,8 @@ def restore_snapshot(path: str, snapshot_path: str) -> None:
         for offset, data in regions:
             f.seek(offset)
             f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def require_fixture_file(path):
@@ -377,6 +385,8 @@ def apply_plan(path, plan, snapshot_path):
         f.write(bytes(entries_raw))
         f.seek((total_sectors - 1) * SECTOR)
         f.write(backup)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def main(argv):
