@@ -70,14 +70,24 @@ def verify_url(url: str, expected: str, members: dict[str, str]) -> str:
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(
+        description="Regenerate the Aurora source lock or verify a cached release member.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""Examples:
+  %(prog)s --verify-core --manifest sources.json --out candidate.lock
+  %(prog)s --check-archive stage1.zip "$ZIP_SHA256" aura.bin "$BIN_SHA256"
+""",
+    )
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--verify-core", action="store_true")
-    mode.add_argument("--check-archive", nargs=4, metavar=("FILE", "SHA256", "MEMBER", "MEMBER_SHA256"))
-    parser.add_argument("--manifest", type=Path)
-    parser.add_argument("--out", type=Path, default=Path("sources.lock"))
+    mode.add_argument("--verify-core", action="store_true", help="download and verify core sources and artifacts")
+    mode.add_argument("--check-archive", nargs=4, metavar=("FILE", "SHA256", "MEMBER", "MEMBER_SHA256"),
+                      help="verify one local ZIP and member without writing a lock")
+    parser.add_argument("--manifest", type=Path, help="read a local copy of the pinned Aurora manifest")
+    parser.add_argument("--out", type=Path, help="write generated JSON here (default: sources.lock)")
     args = parser.parse_args()
     if args.check_archive:
+        if args.manifest or args.out:
+            parser.error("--check-archive does not generate a lock")
         path, digest, name, member_digest = args.check_archive
         verify_url(Path(path).resolve().as_uri(), digest, {name: member_digest})
         return
@@ -189,11 +199,14 @@ def main():
         },
         "entries": entries,
     }
-    out_path = args.out
+    out_path = args.out or Path("sources.lock")
     with open(out_path, "w") as f:
         f.write(json.dumps(lock, indent=2) + "\n")
     print(f"wrote {out_path}: {len(entries)} entries, manifest sha256 {manifest_sha}")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        raise SystemExit(f"source verification failed: {error}") from None
