@@ -86,9 +86,6 @@ static void clean_range(uint64_t addr, uint64_t size, int icache) {
 }
 
 __attribute__((noinline)) static void trampoline_main(void) {
-    uint64_t sp = M0_LOAD_PHYS + M0_MACHO_VMSIZE - TRAMP_BLOB_OFF;
-    __asm__ volatile("mov sp, %0" ::"r"(sp));
-
     uart_setup();
     uart_puts("M0.1-TRAMP-START\n");
 
