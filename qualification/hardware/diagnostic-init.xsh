@@ -1,0 +1,127 @@
+#!/xsh
+const console = p"/dev/console"
+const interpreter = p"/newroot/usr/bin/xsh"
+type Scanner = {pid: Int, start_time_ms: Int}
+
+proc page_size() -> Result[Int] {
+  let auxv = p"/proc/self/auxv".read_bytes()?
+  for index in range(auxv.len() / 16) {
+    let offset = index * 16
+    let tag = bytes.unpack_le(auxv, 8, offset:)?
+    break when tag == 0
+    return bytes.unpack_le(auxv, 8, offset: offset + 8)? when tag == 6
+  }
+  fail "AT_PAGESZ missing"
+}
+
+proc root_override() -> Str {
+  for field in p"/proc/cmdline".read_text()?.fields() {
+    if field.starts_with("laputa.root=") { return field[12..] }
+  }
+  ""
+}
+
+proc candidates(override: Str) -> Result[List[Str]] {
+  if override != "" and override != "auto" { return [override] }
+  collect {
+    for line in p"/proc/partitions".read_lines()? {
+      let fields = line.fields()
+      if fields.len() == 4 and rx"^vd[a-z][0-9]+$".matches(fields[3]) {
+        yield f"/dev/{fields[3]}"
+      }
+    }
+  } |> sort
+}
+
+proc probe_root(expected: Str) -> Result[Str] {
+  p"/newroot".mkdir()
+  let override = root_override()
+  let deadline = time.monotonic()? + 30000000000
+  while time.monotonic()? < deadline {
+    let devices = candidates(override)?
+    if !devices.is_empty() {
+      for device in devices {
+        if let Err(_) = linux.mount(bytes.from_text(device), p"/newroot", fstype: "ext4", options: ["ro", "noload"]) {
+          continue
+        }
+        let receipt = p"/newroot/var/lib/laputa/generation.json"
+        if receipt.exists() and hash.digest_file(receipt, "sha256")?.hex() == expected {
+          return device
+        }
+        linux.umount(p"/newroot")
+      }
+    }
+    time.sleep(100ms)
+  }
+  fail "no external root matches the diagnostic receipt"
+}
+
+proc start() {
+  for dir in [p"/proc", p"/sys", p"/dev"] {
+    if !dir.exists() { dir.mkdir() }
+  }
+  linux.mount(b"proc", p"/proc", fstype: "proc")
+  linux.mount(b"sysfs", p"/sys", fstype: "sysfs")
+  linux.mount(b"devtmpfs", p"/dev", fstype: "devtmpfs")
+  let enforce = p"/sys/module/module/parameters/sig_enforce"
+  if enforce.exists() { enforce.write("1\n") }
+  guard !enforce.exists() or enforce.read_text()?.trim() == "Y" else { fail "module signatures optional" }
+  for file in p"/plan".read_lines()? { linux.insmod(fp"/mods/{file}") }
+  let expected = p"/receipt.sha256".read_text()?.trim()
+  guard rx"^[0-9a-f]{64}$".matches(expected) else { fail "invalid baked receipt digest" }
+  let _device = probe_root(expected)?
+  guard p"/newroot/usr/bin/xsh".executable() and p"/newroot/init".exists() else { fail "missing generation init" }
+  p"/overlay".mkdir()
+  linux.mount(b"tmpfs", p"/overlay", fstype: "tmpfs", options: ["nosuid", "nodev"])
+  p"/overlay/upper".mkdir()
+  p"/overlay/upper/qualification".mkdir()
+  p"/overlay/work".mkdir()
+  for name in ["run-j313.xsh", "j313.xsh"] {
+    let _ = fs.copy_file(fp"/usr/lib/laputa/qualification/{name}", fp"/overlay/upper/qualification/{name}", overwrite: false)?
+  }
+  linux.mount(b"overlay", p"/newroot/usr/lib/laputa", fstype: "overlay",
+    options: ["lowerdir=/newroot/usr/lib/laputa,upperdir=/overlay/upper,workdir=/overlay/work"])
+  linux.mount(b"devtmpfs", p"/newroot/dev", fstype: "devtmpfs")
+  linux.mount(b"tmpfs", p"/newroot/var/log", fstype: "tmpfs", options: ["nosuid", "nodev", "noexec"])
+  let _ = process.spawn(process.command_argv("/xsh", ["/xsh", "/init", "--", "observe", expected], stderr: console))?
+  linux.chroot(p"/newroot")
+  unix.exec(process.command_argv("/init", ["/init"], cwd: p"/"))
+}
+
+proc observe(receipt: Str) {
+  let deadline = time.monotonic()? + 60000000000
+  let marker = p"/newroot/run/xinit/scanner.json"
+  while time.monotonic()? < deadline {
+    time.sleep(100ms)
+    continue unless marker.exists()
+    let scanner = json.decode(marker.read_text()?)?.require_exact(Scanner)?
+    let pid = scanner.pid
+    guard p"/proc/1/exe".readlink()? == interpreter else { fail "wrong PID 1 interpreter" }
+    guard p"/proc/1/root".readlink()? == p"/newroot" else { fail "wrong PID 1 root" }
+    let init = p"/proc/1/cmdline".read_text()?.split("\x00")
+    guard init == ["/bin/xsh", "--", "/init", ""] else { fail f"wrong PID 1 argv {json.encode(init)?}" }
+    let argv = fp"/proc/{pid}/cmdline".read_text()?.split("\x00")
+    guard argv == ["/bin/xsh", "--", "/usr/bin/xinit", "scan", "boot", ""] else { fail f"wrong scanner argv {json.encode(argv)?}" }
+    guard fp"/proc/{pid}/exe".readlink()? == interpreter and
+      fp"/proc/{pid}/root".readlink()? == p"/newroot" else { fail "wrong scanner interpreter or root" }
+    let roots = [line.fields() for line in p"/proc/self/mounts".read_lines()? if line.fields().len() == 6 and line.fields()[1] == "/newroot"]
+    guard roots.len() == 1 and roots[0][2] == "ext4" and "ro" in roots[0][3].split(",") else { fail "expected read-only ext4 root" }
+    let report = json.encode({board: "j313-diagnostic", at_pagesz: page_size()?, receipt_sha256: receipt,
+      root_readonly: true, sig_enforce: "Y", pid1_exe: interpreter.display(), scanner_pid: pid})?
+    console.write(f"XSH {report} END\n")
+    return
+  }
+  fail "xinit scanner timeout"
+}
+
+if process.current_pid()? == 1 {
+  if let Err(err) = start() {
+    console.write(f"DIAGNOSTIC_FAILED {err.message}\n")
+    linux.poweroff()
+  }
+} else {
+  guard args.len() == 2 and args[0] == "observe" and process.parent_pid()? == 1 and
+      p"/proc/self/exe".readlink()? == p"/xsh" else { exit 1 }
+  if let Err(err) = observe(args[1]) { console.write(f"DIAGNOSTIC_FAILED {err.message}\n") }
+  linux.poweroff()
+}

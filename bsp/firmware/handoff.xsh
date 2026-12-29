@@ -2,7 +2,8 @@
 
 type VendorArchive = {sha256: Str}
 
-pure parse_binding(binding: Str) -> Result[VendorArchive, Error] {
+## Decode the exact binding supplied by the trusted boot record.
+export pure parse_binding(binding: Str) -> Result[VendorArchive, Error] {
   guard rx"^sha256:[0-9a-f]{64}$".matches(binding) else { fail "missing vendor firmware binding" }
   {sha256: binding[7..]}
 }
