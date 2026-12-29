@@ -2,6 +2,20 @@
 set -eu
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+# The pinned armv8 script overlays .bss on .rela.dyn. LLD can put
+# __bss_start at zero, so crt0 clears the relocated exception vectors.
+if [ -z "${UBOOT_LD:-}" ]; then
+    for linker in aarch64-linux-gnu-ld.bfd aarch64-alpine-linux-musl-ld.bfd aarch64-none-elf-ld.bfd; do
+        if UBOOT_LD=$(command -v "$linker"); then
+            break
+        fi
+    done
+fi
+if [ -z "${UBOOT_LD:-}" ]; then
+    echo "install binutils-aarch64-linux-gnu or set UBOOT_LD to AArch64 GNU ld.bfd" >&2
+    exit 1
+fi
+"$UBOOT_LD" --version
 kache --version
 PY=${PYTHON:-python3}
 JOBS=${JOBS:-16}
@@ -51,19 +65,27 @@ for tool in ar objcopy objdump nm ranlib strip readelf; do
         ln -sf "$found" "$XCHAIN/aarch64-linux-gnu-$tool"
     fi
 done
-if found=$(find_llvm_tool ld); then
-    ln -sf "$found" "$XCHAIN/aarch64-linux-gnu-ld"
-elif command -v ld.lld >/dev/null 2>&1; then
-    ln -sf "$(command -v ld.lld)" "$XCHAIN/aarch64-linux-gnu-ld"
-elif [ -e /usr/bin/ld.lld ]; then
-    ln -sf /usr/bin/ld.lld "$XCHAIN/aarch64-linux-gnu-ld"
-fi
 
 make -C "$SRCDIR" distclean >/dev/null 2>&1 || true
-PATH="$XCHAIN:$PATH" make -C "$SRCDIR" HOSTCC="kache cc" CROSS_COMPILE=aarch64-linux-gnu- apple_m1_defconfig
+PATH="$XCHAIN:$PATH" make -C "$SRCDIR" LD="$UBOOT_LD" HOSTCC="kache cc" CROSS_COMPILE=aarch64-linux-gnu- apple_m1_defconfig
 scripts_config="$SRCDIR/scripts/config"
 "$scripts_config" --file "$SRCDIR/.config" --disable CONFIG_TOOLS_MKEFICAPSULE
-PATH="$XCHAIN:$PATH" make -C "$SRCDIR" -j"$JOBS" HOSTCC="kache cc" CROSS_COMPILE=aarch64-linux-gnu- \
+PATH="$XCHAIN:$PATH" make -C "$SRCDIR" -j"$JOBS" LD="$UBOOT_LD" HOSTCC="kache cc" CROSS_COMPILE=aarch64-linux-gnu- \
     u-boot.bin u-boot.dtb
+symbols=$("$XCHAIN/aarch64-linux-gnu-nm" -P "$SRCDIR/u-boot")
+copy_end=
+bss_start=
+while read -r name _ address _; do
+    case "$name" in
+        __image_copy_end) copy_end=$address ;;
+        __bss_start) bss_start=$address ;;
+    esac
+done <<EOF
+$symbols
+EOF
+if [ -z "$copy_end" ] || [ "$copy_end" != "$bss_start" ] || [ "$((0x$copy_end))" -eq 0 ]; then
+    echo "bad U-Boot layout: __image_copy_end=$copy_end __bss_start=$bss_start" >&2
+    exit 1
+fi
 cp "$SRCDIR/u-boot.bin" "$SRCDIR/u-boot-nodtb.bin" "$SRCDIR/u-boot.dtb" "$OUT/"
 echo "u-boot build complete: $OUT"

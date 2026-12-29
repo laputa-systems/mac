@@ -133,6 +133,16 @@ export proc aura_boot(tmp: Path, arch: Str, qemu: Str, aura: Path) -> Result[Uni
   }
 }
 
+## Check the armv8 start.S offsets in the actual apple_m1 image shipped to the guest.
+export pure uboot_layout(image: Bytes) -> Result[Unit, Error] {
+  let size = bytes.unpack_le(image, 8, offset: 72)?
+  let start = bytes.unpack_le(image, 8, offset: 80)?
+  let end = bytes.unpack_le(image, 8, offset: 88)?
+  guard size == image.len() and 96 <= start and start < end and end <= size else {
+    fail f"invalid U-Boot BSS overlay: start={start} end={end} size={size}"
+  }
+}
+
 ## Verify all three source builds against their receipts and board data.
 export proc bsp(tmp: Path, arch: Str) -> Result[Unit, Error] {
   let root = tmp / "m2-bsp"
@@ -152,7 +162,9 @@ export proc bsp(tmp: Path, arch: Str) -> Result[Unit, Error] {
     {log: digest(root / "uboot.log")?, uboot_bin: digest(binary)?, uboot_dtb: digest(dtb)?})
   let compatible = run.text fdtget $dtb / compatible
   guard "apple,j274" in compatible.fields() else { fail "wrong U-Boot board" }
-  guard binary.read_bytes()?.find(bytes.from_text("U-Boot ")) != null else { fail "missing U-Boot version" }
+  let image = binary.read_bytes()?
+  uboot_layout(image)
+  guard image.find(bytes.from_text("U-Boot ")) != null else { fail "missing U-Boot version" }
   let reference = distribution(tmp, false)?
   var dtbs: Map[Str] = {}
   for board in ["j274", "j313"] {
