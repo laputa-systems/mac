@@ -1,12 +1,19 @@
 ##! Verify packaged ELF bytes and inspect ARM64 loads in a trusted extracted root.
-type File = {kind: Str, path: Str, sha256: Str}
+enum Entry: Str { Regular = "file", Link = "symlink", Tree = "tree" }
+enum Format: Str { Arm64 = "elf64-littleaarch64" }
+enum HeaderKind: Str {
+  Load = "PT_LOAD", Dynamic = "PT_DYNAMIC", Note = "PT_NOTE", Table = "PT_PHDR", Tls = "PT_TLS",
+  Frame = "PT_GNU_EH_FRAME", Relro = "PT_GNU_RELRO", Stack = "PT_GNU_STACK",
+  Interpreter = "PT_INTERP", Property = "PT_GNU_PROPERTY",
+}
+type File = {kind: Entry, path: Str, sha256: Str}
 type Root = {entries: List[File], root_sha256: Str}
 type Receipt = {root_sha256: Str, replacements: List[Str]}
-type Kind = {Name: Str}
+type Kind = {Name: HeaderKind}
 type Flags = {Value: UInt}
 type Segment = {Type: Kind, Offset: UInt, VirtualAddress: UInt, Alignment: UInt, MemSize: UInt, Flags: Flags}
 type Header = {ProgramHeader: Segment}
-type Summary = {Format: Str, File: Str}
+type Summary = {Format: Format, File: Str}
 type Elf = {FileSummary: Summary, ProgramHeaders: List[Header]}
 
 cli main(root: Path, expected: Str, receipt_sha256: Str) {
@@ -19,7 +26,7 @@ cli main(root: Path, expected: Str, receipt_sha256: Str) {
   guard generation.root_sha256 == catalog.root_sha256 else { fail "root and generation disagree" }
   let files = collect {
     for entry in catalog.entries {
-      continue unless entry.kind == "file"
+      continue unless entry.kind == .Regular
       let path = root / entry.path
       let binary = path.metadata()?.size >= 4 and bytes.read_at(path, 0, 4)? == b"\x7fELF"
       if entry.path in generation.replacements {
@@ -38,10 +45,10 @@ cli main(root: Path, expected: Str, receipt_sha256: Str) {
   var segments = 0
   var partial = 0
   for elf in objects {
-    guard elf.FileSummary.Format == "elf64-littleaarch64" else { fail "unexpected ELF architecture" }
+    guard elf.FileSummary.Format == .Arm64 else { fail "unexpected ELF architecture" }
     continue when elf.ProgramHeaders.is_empty()
-    let loads = [h.ProgramHeader for h in elf.ProgramHeaders if h.ProgramHeader.Type.Name == "PT_LOAD"]
-    let relro = [h.ProgramHeader for h in elf.ProgramHeaders if h.ProgramHeader.Type.Name == "PT_GNU_RELRO"]
+    let loads = [h.ProgramHeader for h in elf.ProgramHeaders if h.ProgramHeader.Type.Name == .Load]
+    let relro = [h.ProgramHeader for h in elf.ProgramHeaders if h.ProgramHeader.Type.Name == .Relro]
     guard !loads.is_empty() and relro.len() == 1 else { fail "missing loads or ambiguous RELRO" }
     for load in loads {
       guard load.Alignment >= 16384 and load.Alignment % 16384 == 0 and
