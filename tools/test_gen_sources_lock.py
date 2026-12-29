@@ -1,13 +1,20 @@
 import hashlib
+import io
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
-from gen_sources_lock import verify_url
+from gen_sources_lock import main, verify_url
 
 
 class SourceVerification(unittest.TestCase):
+    def test_rejects_changed_manifest_before_using_entries(self) -> None:
+        with patch("urllib.request.urlopen", return_value=io.BytesIO(b"{}")):
+            with self.assertRaisesRegex(ValueError, "manifest digest mismatch"):
+                main()
+
     def test_archive_and_member_digests_are_independent(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "release.zip"

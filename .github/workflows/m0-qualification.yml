@@ -27,6 +27,8 @@ jobs:
         run: python3 qualification/replay/run_tests.py
       - name: Installer fixture tests
         run: python3 installer/run_tests.py
+      - name: Reject changed source manifests, archives and members
+        run: python3 -m unittest discover -s tools
       - name: Python syntax
         run: python3 -m py_compile qualification/emulated/tools/*.py qualification/replay/*.py tools/*.py installer/*.py bsp/*.py bsp/firmware/*.py qualification/virtual/*.py
       - name: Shell syntax
