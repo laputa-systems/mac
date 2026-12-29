@@ -86,3 +86,33 @@ alignment and congruent offsets, with no writable executable segment.
 The RELRO count reports geometry only. Runtime page protections still
 depend on the loader. Run `xsht test tests/elf_test.xsh` for the
 cross-linked 64 KiB, 4 KiB-only and changed-file controls.
+
+## Compare ARM64 executable startup
+
+Use the same host tools and seed as above. Supply the generic Laputa
+kernel and the distributed and source-built Aurora Images, in order.
+The runner verifies their digests and the executable before use.
+The seed XSH used for this matrix has SHA-256
+`7c9615207caceb568036d5f447efdd9c0a0fcad9b3fdcdc54e9d197fea9e4dcd`.
+
+```sh
+agent-admit --class qualification --name "mac-start-$$" --memory-max 2G -- \
+  flock -w 200 "$HOME/.s/mac-session.lock" \
+  xsh qualification/virtual/run-startup.xsh -- "$seed" "$xtty" "$sha256" \
+  'xtty 0.1.0' "$generic" "$distributed" "$source"
+```
+
+PID 1 reads AT_PAGESZ and launches the supplied program with
+`--version`. Require success and the expected text on all three
+kernels. Preserve failures even if another build works. This probe
+does not start Wayland or load the session font.
+
+The ARM64 executable from XTTY release
+`b7679207baa4727528dd422bf2f98fc1d01c8754` has SHA-256
+`55bd1a1708d051eddfcaae0d02360e190fe5a1debc4d5a342e09ca61320038c4`.
+It prints the expected version on 4096-byte pages and exits 127
+on both 16384-byte kernels. Its Crabc pin predates
+[the startup repair](https://github.com/joshuarli/crabc/pull/161).
+The earlier local control
+`778726bdd9afc770fa8765a6a99bc08a014c3c3f0ac659909eb5ccfdb92da33b`
+passed all three. Require a fresh release test before adoption.
