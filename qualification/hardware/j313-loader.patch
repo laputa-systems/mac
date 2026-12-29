@@ -1,0 +1,27 @@
+diff --git a/proxyclient/tools/linux.py b/proxyclient/tools/linux.py
+--- a/proxyclient/tools/linux.py
++++ b/proxyclient/tools/linux.py
+@@ -21,1 +21,13 @@
+-from m1n1.setup import *
++from m1n1.proxy import M1N1Proxy, UartInterface
++from m1n1.proxyutils import ProxyUtils, bootstrap_port
++from m1n1.sysreg import DAIF
++
++iface = UartInterface()
++p = M1N1Proxy(iface, debug=False)
++bootstrap_port(iface, p)
++if p.get_chipid() != 0x8103:
++    sys.exit("expected T8103")
++u = ProxyUtils(p)
++if u.adt["/chosen"].target_type != "J313":
++    sys.exit("expected J313")
++print("LAPUTA TETHER J313", flush=True)
+@@ -165,1 +177,7 @@
+-iface.ttymode(tty_dev)
++port = tty_dev if tty_dev is not None else iface.dev
++port.timeout = 0.25
++while True:
++    chunk = port.read(4096)
++    if chunk:
++        sys.stdout.buffer.write(chunk)
++        sys.stdout.buffer.flush()
