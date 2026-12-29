@@ -45,6 +45,13 @@ export proc verify_discovery(transcript: Str, kernel_size: Int, initrd_size: Int
   guard reads == expected else { fail "U-Boot ESP reads failed" }
 }
 
+## The synthetic machine lacks a power controller. Require the kernel fallback after logout.
+export pure completed(output: Bytes, login: Bool) -> Bool {
+  guard let start = output.find(b"\nXSH ") else { return false }
+  guard let end = output[start..].find(b" END") else { return false }
+  !login or output[start + end..].find(b"reboot: Power off not available: System halted instead") != null
+}
+
 ## Require the requested UART response from a fresh process before teardown.
 export proc boot(machine: Machine, entry: Entry, log: Path, terminal: Terminal = NoTerminal, discover_disk = false, esp_kernel_size = 0) -> Result[Unit, Error] {
   let diagnostics = fp"{log}.stderr"
@@ -129,7 +136,7 @@ export proc boot(machine: Machine, entry: Entry, log: Path, terminal: Terminal =
     let faults = [b"Synchronous Abort", b"Kernel panic", b"Exception: SYNC", b"Failed to prepare FDT", b"Bad Linux ARM64 Image",
       b"CPU domain failure", b"ROOT_INIT_FAILED", b"ROOT_OBSERVE_FAILED"]
     guard !(faults |> any { |fault| output.find(fault) != null }) else { fail f"guest fault in {log}" }
-    break when output.find(b"\nXSH ") != null and output.find(b" END") != null
+    break when completed(output, password != null)
     guard time.monotonic()? < deadline else {
       fail f"missing UART result, inspect {log} and {diagnostics}"
     }

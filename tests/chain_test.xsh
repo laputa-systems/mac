@@ -1,6 +1,16 @@
 use qualification.emulated.darwin
 use qualification.virtual.signature
 
+test login_waits_for_kernel_shutdown_after_the_report {
+  let report = "\nXSH {} END\r\n"
+  let halt = "[   10.000] reboot: Power off not available: System halted instead\r\n"
+  assert darwin.completed(bytes.from_text(report), false)
+  assert !darwin.completed(bytes.from_text(report), true)
+  assert !darwin.completed(bytes.from_text(halt + report), true)
+  assert !darwin.completed(bytes.from_text(" END\nXSH {" + halt), true)
+  assert darwin.completed(bytes.from_text(report + halt), true)
+}
+
 test disk_boot_rejects_invalid_inputs_before_staging [error, fs, process] {
   tempdir dir {
     let wrong = dir / "wrong.img"
