@@ -6,7 +6,7 @@ HERE="$ROOT/qualification/emulated"
 WORK=${M0_WORK:-"$ROOT/.work/tmp/m0"}
 RECEIPTS=${M0_RECEIPTS:-"$WORK/receipts"}
 ARCHIVE=${MESA_ARCHIVE:-"$ROOT/.work/tmp/artifacts/mesa.tar.gz"}
-PATCH="$HERE/patches/mesa-drm-shim-musl.patch"
+PATCHES="$HERE/patches"
 SOURCE_ROOT="$WORK/mesa-src"
 LIBC=${MESA_LIBC:-musl}
 BUILD="$WORK/mesa-build"
@@ -39,10 +39,11 @@ configure_mesa() {
     set -- "$SOURCE_ROOT"/mesa-*
     [ "$#" = 1 ] && [ -d "$1/src/aurora" ] || return 1
     case $LIBC in
-        musl) patch -d "$1" -p1 <"$PATCH" || return 1 ;;
+        musl) patch -d "$1" -p1 <"$PATCHES/mesa-drm-shim-musl.patch" || return 1 ;;
         glibc) ;;
         *) echo "MESA_LIBC must be musl or glibc"; return 1 ;;
     esac
+    patch -d "$1" -p1 <"$PATCHES/mesa-agx-scalar-channels.patch" || return 1
     stats=$(kache stats --json) || return 1
     printf '%s\n' "$stats" | jaq -e '.success and .daemon_connected' >/dev/null || return 1
     PYTHON="$PY" "$MESON" setup "$BUILD" "$1" \
