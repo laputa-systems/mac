@@ -1,4 +1,5 @@
 use aurora
+use profiles.qemu-tinyland-ghostty as ghostty
 use profiles.qemu-tinyland-terminal as terminal
 use system.build
 use system.qemu
@@ -27,7 +28,7 @@ proc prepare(dir: Path, modules: Path, seed: Path) -> Result[Path] {
   initrd
 }
 
-cli main(root: Path, payload = "", seed = "", build_dir = "") {
+cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false) {
   guard payload.is_empty() == seed.is_empty() and (build_dir.is_empty() or !payload.is_empty()) else {
     fail "Aurora requires both the locked payload and the ARM64 seed"
   }
@@ -39,32 +40,52 @@ cli main(root: Path, payload = "", seed = "", build_dir = "") {
     print f"{digest}  {file}"
   }
   let generation = json.read(current / "generation.json")?.require(Generation)?
-  guard generation.profile == terminal.profile.name and generation.target == "aarch64-linux-musl" else {
-    fail "expected ARM64 qemu-tinyland-terminal"
+  let profile = if kiosk { ghostty.profile } else { terminal.profile }
+  guard generation.profile == profile.name and generation.target == "aarch64-linux-musl" else {
+    fail f"expected ARM64 {profile.name}"
   }
   let packages = [pkg.package_name for pkg in generation.artifacts]
   for app in ["tinyland", "ghostty-custom", "font-ttf-dejavu-sans"] {
     guard app in packages else { fail f"missing {app}" }
   }
-  guard "play" not in packages and "chromium" not in packages else { fail "unexpected desktop dependency" }
+  guard "chromium" not in packages else { fail "unexpected browser dependency" }
+  if kiosk {
+    guard "play" in packages and "ffmpeg" in packages else { fail "missing kiosk media packages" }
+  } else {
+    guard "play" not in packages else { fail "unexpected terminal dependency on Play" }
+  }
   let arm = vm.qemu_target("Linux", "aarch64")?
   let target = {...arm, machine: "virt,accel=tcg,highmem=on", cpu: "max"}
   let sock = fp"{e"HOME"?}/.s/mac-terminal-{process.current_pid()?}.sock"
   sock.parent().mkdir()
   let outputs = {...build.outputs(root), qmp_socket: sock}
   if payload == "" {
-    qemu.run_test(vm.qemu_config(target)?, terminal.profile, outputs)
+    qemu.run_test(vm.qemu_config(target)?, profile, outputs)
   } else {
     tempdir dir {
       let {image, modules} = aurora.bundle(dir, fp"{payload}", build_dir)?
       let initrd = prepare(dir, modules, fp"{seed}")?
       let board = {...target, machine_args: ["-initrd", initrd.display()]}
-      qemu.run_test(vm.qemu_config(board)?, terminal.profile, {...outputs, kernel: image})
+      qemu.run_test(vm.qemu_config(board)?, profile, {...outputs, kernel: image})
       guard "AURORA_TERMINAL AT_PAGESZ=16384 sig_enforce=Y" in outputs.console_log.read_lines()? else {
         fail "missing 16 KiB initrd report"
       }
     }
   }
+  if kiosk {
+    let console = outputs.console_log.read_lines()?
+    for marker in [
+      "LAPUTA_TINYLAND_GHOSTTY_GL43", "LAPUTA_TINYLAND_UNPLUG", "LAPUTA_TINYLAND_REPLUG",
+      "LAPUTA_TINYLAND_T broker-recovered", "LAPUTA_TINYLAND_APPLICATION_EXIT_RECOVERED",
+      "LAPUTA_TINYLAND_SCANNER_SHUTDOWN_REAPED", "LAPUTA_TINYLAND_PLAY_GPU_NEXT_OK",
+    ] {
+      guard console |> any { . == marker or .starts_with(f"{marker} ") } else { fail f"missing {marker}" }
+    }
+    for name in ["ghostty-text", "play-text"] {
+      let digest = hash.digest_file(qemu.capture_path(outputs, name), "sha256")?.hex()
+      print f"{digest}  screenshot-{name}.ppm"
+    }
+  }
   let pixels = hash.digest_file(outputs.screenshot, "sha256")?.hex()
-  print f"TCG terminal passed generation={generation.generation_sha256} screenshot={pixels}"
+  print f"TCG {profile.name} passed generation={generation.generation_sha256} screenshot={pixels}"
 }
