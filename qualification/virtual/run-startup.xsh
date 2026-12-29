@@ -1,6 +1,5 @@
 ##! Exercise one pinned static executable on the generic and both Aurora kernels.
 use aurora
-use vmlib.vm
 
 type ResultFrame = {pages: Int, success: Bool, exited_127: Bool, version: Str, diagnostics: Str}
 
@@ -33,7 +32,6 @@ cli main(seed: Path, program: Path, digest: Str, version: Str, generic: Path, di
       let result = probe(dir, image, initrd)
       if let Err(problem) = result {
         eprint f"candidate={digest} kernel={row.sha} failed: {problem.message}"
-        if let Ok(log) = vm.qemu_log_text(dir / "serial", dir / "stderr") { eprint $log }
         continue
       }
       let report = result?

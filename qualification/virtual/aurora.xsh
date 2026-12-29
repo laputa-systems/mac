@@ -45,10 +45,10 @@ export proc stage(seed: Path, root: Path, init: Path) -> Result[Unit, Error] {
 }
 
 ## Require a single serial result and clean QEMU exit.
-export proc boot(dir: Path, image: Path, initrd: Path, cmdline: Str) -> Result[Str, Error] {
+export proc boot(dir: Path, image: Path, initrd: Path, cmdline: Str, drives: List[Str] = []) -> Result[Str, Error] {
   let qemu = process.which("qemu-system-aarch64")?
   let argv = [qemu.display(), "-machine", "virt", "-cpu", "max", "-accel", "tcg", "-m", "1024",
-    "-nographic", "-nic", "none", "-no-reboot", "-kernel", image.display(),
+    "-nographic", "-nic", "none", "-no-reboot", @drives, "-kernel", image.display(),
     "-initrd", initrd.display(), "-append", f"console=ttyAMA0 quiet {cmdline}"]
   let guest = vm.start(qemu, argv, dir / "serial", dir / "stderr")?
   defer { vm.stop(guest) }
@@ -59,7 +59,11 @@ export proc boot(dir: Path, image: Path, initrd: Path, cmdline: Str) -> Result[S
     eprint (vm.qemu_log_text(guest.console_log, guest.qemu_log)?)
     fail "expected clean guest exit"
   }
-  serial_report(guest.console_log)?
+  let report = serial_report(guest.console_log)
+  if report is Err(_) {
+    if let Ok(log) = vm.qemu_log_text(guest.console_log, guest.qemu_log) { eprint $log }
+  }
+  report?
 }
 
 ## Both machines frame the PID 1 result before requesting poweroff.
