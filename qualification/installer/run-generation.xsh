@@ -1,5 +1,8 @@
 ##! Rehearse activation of two trusted ARM64 profile bundles in private host files.
 use pm.digest as pm_digest
+use pm.generation as pm_generation
+use pm.plan_json
+use pm.types
 use system.activation
 use system.image
 use system.installed_activation as installed
@@ -47,8 +50,10 @@ proc snapshot(bundle: Path, expected: Str, private_dir: Path) {
     return Err(FixtureError.WrongManifest("SHA256SUMS does not match its trusted digest"))
   }
   let lines = (manifest as Str).lines()
+  let names = ["build-plan.json", @installed.bundle_file_names]
+  guard lines.len() == names.len() else { return Err(FixtureError.WrongManifest("unexpected bundle inventory")) }
   private_dir.mkdir()
-  for name in ["build-plan.json", @installed.bundle_file_names] {
+  for name in names {
     let source = bundle / name
     guard source.is_file() else { fail f"expected a regular {source}" }
     let copy = private_dir / name
@@ -74,8 +79,13 @@ proc publish(state: Path, bundle: Path, expected: Str, role: FixtureProfile) -> 
   let incoming = scratch.host_path()?
   let files = incoming / "bundle"
   snapshot(bundle, expected, files)
+  let validated = pm_generation.read_generation_receipt_file(files / "generation.json")?
+  let verified_plan = plan_json.read(files / "build-plan.json")?
+  let generation = decode_generation(
+    {format: validated.format, target: types.target_text(validated.target), profile: validated.profile.name,
+      generation_sha256: validated.generation_sha256, build_plan_sha256: validated.build_plan_sha256},
+    {format: verified_plan.format, target: types.target_text(verified_plan.target), plan_sha256: verified_plan.plan_sha256})?
   let receipt = (files / "generation.json").read_bytes()?
-  let generation = decode_generation(json.decode(receipt as Str)?.require(Record)?, json.read(files / "build-plan.json")?.require(Record)?)?
   guard generation.profile == role else {
     return Err(FixtureError.WrongProfile(f"expected {label(role)}, found {label(generation.profile)}"))
   }
@@ -116,6 +126,13 @@ cli main(terminal: Path, terminal_sums: Str, kiosk: Path, kiosk_sums: Str) {
     (terminal / installed.bundle_sums_name).copy(to: damaged / installed.bundle_sums_name)
     (damaged / "build-plan.json").write("{}")
     assert snapshot(damaged, terminal_sums, fixture / "copy") is Err(FixtureError.DamagedFile {..})
+    let sums = damaged / installed.bundle_sums_name
+    sums.write(sums.read_text()? + b"extra".sha256().hex() + "  extra\n")
+    assert snapshot(damaged, sums.read_bytes()?.sha256().hex(), fixture / "extra") is Err(FixtureError.WrongManifest {..})
+    let plan_file = damaged / "build-plan.json"
+    let original = json.read(terminal / "build-plan.json")?.require(plan_json.BuildPlanDto)?
+    plan_file.write(json.encode({...original, build_epoch: original.build_epoch + 1})?)
+    assert plan_json.read(plan_file) is Err(_)
     assert installed.receipt_state_format(b"{\"state_format\":\"incompatible\"}", "fixture") is Err(activation.ActivationError.Rejected {..})
     let next = publish(state, kiosk, kiosk_sums, Kiosk)?
     let candidate = activation.activation_verify_image(state, next.generation)?
