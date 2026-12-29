@@ -1,3 +1,5 @@
+import builtins
+import filecmp
 import hashlib
 import json
 import os
@@ -7,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import zlib
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAN_PY = os.path.join(ROOT, "installer", "plan.py")
@@ -99,11 +102,92 @@ def check(case, ok, detail):
     print(f"{'PASS' if ok else 'FAIL'} {case} {detail}")
 
 
+def interrupted_recovery(work: str, fixture: str) -> bool:
+    original_open = builtins.open
+    original_fsync = os.fsync
+    disk = os.path.join(work, "interrupted.img")
+    snapshot = os.path.join(work, "interrupted.snapshot")
+    directory_inode = os.stat(work).st_ino
+
+    class InterruptedWrite(OSError):
+        pass
+
+    for applying in (True, False):
+        for interrupted_write in range(1, 5):
+            shutil.copyfile(fixture, disk)
+            if os.path.exists(snapshot):
+                os.unlink(snapshot)
+            plan = planner.plan_install(planner.parse_gpt(disk), base_request())
+            if not applying:
+                planner.apply_plan(disk, plan, snapshot)
+            synced = []
+            writes = 0
+
+            def record_sync(fd):
+                synced.append(os.fstat(fd).st_ino)
+                return original_fsync(fd)
+
+            class InterruptedFile:
+                def __init__(self, wrapped):
+                    self.wrapped = wrapped
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return self.wrapped.__exit__(*args)
+
+                def __getattr__(self, name):
+                    return getattr(self.wrapped, name)
+
+                def write(self, data):
+                    nonlocal writes
+                    if applying:
+                        assert synced.index(os.stat(snapshot).st_ino) < synced.index(directory_inode)
+                    writes += 1
+                    if writes == interrupted_write:
+                        self.wrapped.write(data[:len(data) // 2])
+                        raise InterruptedWrite
+                    return self.wrapped.write(data)
+
+            def interrupt_open(path, mode="r", *args, **kwargs):
+                opened = original_open(path, mode, *args, **kwargs)
+                if path == disk and mode == "r+b":
+                    return InterruptedFile(opened)
+                return opened
+
+            try:
+                with mock.patch("builtins.open", side_effect=interrupt_open), mock.patch("os.fsync", side_effect=record_sync):
+                    if applying:
+                        planner.apply_plan(disk, plan, snapshot)
+                    else:
+                        planner.restore_snapshot(disk, snapshot)
+            except InterruptedWrite:
+                pass
+            else:
+                raise AssertionError("table write was not interrupted")
+            with mock.patch("os.fsync", side_effect=record_sync):
+                planner.restore_snapshot(disk, snapshot)
+            assert os.stat(disk).st_ino in synced
+            assert filecmp.cmp(disk, fixture, shallow=False)
+
+    synced = []
+    shutil.copyfile(fixture, disk)
+    os.unlink(snapshot)
+    plan = planner.plan_install(planner.parse_gpt(disk), base_request())
+    with mock.patch("os.fsync", side_effect=record_sync):
+        planner.apply_plan(disk, plan, snapshot)
+    assert os.stat(disk).st_ino in synced
+    return True
+
+
 def main():
     work = tempfile.mkdtemp(prefix="mac-installer-test-")
     try:
         fixture = os.path.join(work, "disk.img")
         build_fixture(fixture)
+        check("M2-INST-interruption", interrupted_recovery(work, fixture),
+              "partial apply and restore writes recover original bytes with durability barriers")
         req = os.path.join(work, "request.json")
         plan_path = os.path.join(work, "plan.json")
 
