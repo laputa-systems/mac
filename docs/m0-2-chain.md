@@ -292,3 +292,11 @@ The entry still supplies Stage 2, the control DTB and U-Boot. The host
 issues `booti` over UART. Reading a FAT ESP here gives no credit for
 Stage 1 storage, Apple boot policy, EFI application execution or ANS.
 Keep the private image and session files off real disks.
+
+With `--serial-login`, wait for Linux to report
+`reboot: Power off not available: System halted instead` after the
+observer result. Linux runs the shutdown path after logout. T8103
+has no modeled power controller. This gate establishes the kernel
+halt fallback only. Repeat in a new directory to prove a second cold
+boot, retaining the original logs. Persistent state and physical
+power transitions need separate tests.

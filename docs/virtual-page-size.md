@@ -116,3 +116,42 @@ on both 16384-byte kernels. Its Crabc pin predates
 The earlier local control
 `778726bdd9afc770fa8765a6a99bc08a014c3c3f0ac659909eb5ccfdb92da33b`
 passed all three. Require a fresh release test before adoption.
+
+### Runtime checks with the terminal sysroot
+
+Use the verified terminal extraction from the geometry check, with
+its headers, static musl libraries and compiler builtins. The probe
+is a test fixture built with the foreign ABI of that generation.
+Keep it out of the published system and report Crabc separately.
+
+```sh
+lib="$EXTRACTED/usr/lib"
+probe="$TMPDIR/runtime-pie"
+clang -target aarch64-linux-musl --sysroot="$EXTRACTED" -fuse-ld=lld \
+  -O2 -Wall -Wextra -Werror -static-pie -fPIE -nostdlib \
+  -Wl,-z,relro,-z,now,-z,max-page-size=65536,-z,common-page-size=16384 \
+  "$lib/rcrt1.o" "$lib/crti.o" \
+  qualification/virtual/runtime.c "$lib/libc.a" \
+  "$lib/libclang_rt.builtins-aarch64.a" "$lib/crtn.o" -o "$probe"
+llvm-readelf -l "$probe"
+digest=$(sha256sum "$probe" | cut -d ' ' -f 1)
+agent-admit --class qualification --name "mac-runtime-$$" --memory-max 2G -- \
+  flock -w 200 "$HOME/.s/mac-session.lock" \
+  xsh qualification/virtual/run-startup.xsh -- "$seed" "$probe" "$digest" \
+  'runtime ok' "$generic" "$distributed" "$source"
+```
+
+Require a DYN image with GNU_RELRO and no interpreter. Each guest
+must resolve the pointer and show its mapping as read-only. The same
+process checks thread creation and join, allocation across a page,
+fork and wait, shared writes ending at a protected page boundary,
+and a writable mapping changed to read/execute. No JIT code runs.
+Keep the per-kernel stderr and status even when a guest report fails.
+
+With Clang and LLD 23.1.7 the RELRO range ends at 0x34000 and
+all three kernels pass. Repeat with `common-page-size=4096` to
+retain the negative control. The range then ends at 0x31000 and
+the same pointer remains writable on both 16 KiB kernels. A 64 KiB
+load alignment alone does not establish runtime RELRO. Require new
+package builds or per-object runtime evidence before accepting any
+partial range in the desktop.

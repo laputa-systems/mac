@@ -1,7 +1,12 @@
 ##! Exercise one pinned static executable on the generic and both Aurora kernels.
 use aurora
 
-type ResultFrame = {pages: Int, success: Bool, exited_127: Bool, version: Str}
+type ResultFrame = {pages: Int, success: Bool, exited_127: Bool, version: Str, diagnostics: Str}
+
+proc probe(dir: Path, image: Path, initrd: Path) -> Result[ResultFrame, Error] {
+  let frame = aurora.boot(dir, image, initrd, "")?
+  json.decode(frame)?.require_exact(ResultFrame)?
+}
 
 cli main(seed: Path, program: Path, digest: Str, version: Str, generic: Path, distributed: Path, source: Path) {
   tempdir work {
@@ -24,9 +29,13 @@ cli main(seed: Path, program: Path, digest: Str, version: Str, generic: Path, di
       let image = dir / "Image"
       row.image.copy(to: image)
       guard hash.digest_file(image, "sha256")?.hex() == row.sha else { fail "wrong kernel" }
-      let frame = aurora.boot(dir, image, initrd, "")?
-      print f"candidate={digest} kernel={row.sha} {frame}"
-      let report = json.decode(frame)?.require_exact(ResultFrame)?
+      let result = probe(dir, image, initrd)
+      if let Err(problem) = result {
+        eprint f"candidate={digest} kernel={row.sha} failed: {problem.message}"
+        continue
+      }
+      let report = result?
+      print f"candidate={digest} kernel={row.sha} {json.encode(report)?}"
       if report.pages == row.pages and report.success and !report.exited_127 and report.version == version { passed += 1 }
     }
     guard passed == 3 else { fail f"ARM64 startup passed {passed}/3" }

@@ -9,7 +9,7 @@ proc check() {
     continue unless tag == 6
     let pages = bytes.unpack_le(auxv, 8, offset: i * 16 + 8)?
     let result = run.capture --text /candidate --version
-    let report = json.encode({pages, success: result.status.ok, exited_127: result.status.exited_with(127), version: result.stdout.trim()})?
+    let report = json.encode({pages, success: result.status.ok, exited_127: result.status.exited_with(127), version: result.stdout.trim(), diagnostics: result.stderr.trim()})?
     p"/dev/console".write(f"XSH {report} END\n")
     return
   }

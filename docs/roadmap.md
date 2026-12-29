@@ -70,8 +70,11 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   observer. The separate [disk and login test](m0-2-chain.md#disk-backed-boot-and-interactive-serial-login)
   boots the unmodified GPT image read-only over synthetic VirtIO on both
   16 KiB kernels. A disposable account runs an interactive serial command
-  and logs out. Track prompt echo handling in XSH before retiring the
-  fixture guard. [Configured Stage 1](m0-2-chain.md#stage-1-storage-boundary)
+  and logs out. The [emulator-only U-Boot](m0-2-chain.md#discover-the-disk-from-u-boot)
+  can also read Image and initrd from a generated FAT partition on both
+  kernels. Adopt [XSH's prompt fix](https://github.com/laputa-systems/xsh/pull/1814)
+  in a verified generation before retiring the fixture guard.
+  [Configured Stage 1](m0-2-chain.md#stage-1-storage-boundary)
   reaches the missing ANS controller. Apple storage discovery and Stage 2
   loading from the ESP remain open. Keep device additions tied to an
   observed boot need.
@@ -85,8 +88,14 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   Chromium artifacts and existing Workstation and browser checks as
   reference coverage. PDF capture and DevTools attachment under TCG
   remain open there. No new Chromium builds for Apple qualification.
-- [The experimental XTTY session](m1-m2.md#experimental-xtty-session)
-  belongs to Laputa. Resolve its font policy there before promotion.
+- Laputa switched Workstation to XTTY in `90a9980b`. Keep the
+  [experimental evidence](m1-m2.md#experimental-xtty-session) and
+  independent Ghostty oracle. The published ARM64 binary exits 127 on
+  both Aurora kernels. Require [three successful startup checks](virtual-page-size.md#compare-arm64-executable-startup)
+  after adopting the [Crabc fix](https://github.com/joshuarli/crabc/pull/161).
+  Keep multilingual failures and resolve font distribution in Laputa.
+  Verify runtime RELRO independently of load alignment. The musl test
+  needs a 16 KiB common page size for the relocated data to be read-only.
   Qualify the same immutable generation on 4 KiB and on distributed and
   source-built 16 KiB Aurora with the full session corpus. Follow
   canonical adoption of native Manganese/Vanadium, Play, View and img.
