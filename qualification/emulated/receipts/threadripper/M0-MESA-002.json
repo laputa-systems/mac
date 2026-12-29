@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "M0-MESA-002",
+  "outcome": "pass_build",
+  "backend": "host-build",
+  "machine": "x86_64",
+  "host": {
+    "hostname": "threadripper",
+    "system": "Linux",
+    "machine": "x86_64",
+    "uname": "Linux threadripper 7.3.9-0-stable #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-17 08:40:30 x86_64 Linux"
+  },
+  "artifacts": {
+    "qemu_sha256": null,
+    "bootkc_sha256": null,
+    "dtree_sha256": null,
+    "log_sha256": "bfa1e9dbddcb36ec5c25d43f77f37f5f9f56b21f20fe6cac9ccdcc06aa9d7a37",
+    "mesa_sha256": "ec9a2bc0710804da536c70943a8fe9f2ae51141d8f02acce2f97473a0aae4601"
+  },
+  "started_utc": "2026-12-28T23:58:16Z",
+  "duration_s": 374.232,
+  "notes": "musl profile. AGX3 compute, vertex and fragment compilation and graphics program encoding. No GPU execution."
+}

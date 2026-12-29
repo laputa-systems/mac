@@ -14,6 +14,8 @@ LOG="$WORK/mesa-build.log"
 MESON=${MESON:-meson}
 NINJA=${NINJA:-ninja}
 PY=${PYTHON:-python3}
+XSH=${XSH:-xsh}
+export AGX_FMA_RTE_CASES="$WORK/fma-rte.txt"
 export CC="kache ${CC:-cc}" CXX="kache ${CXX:-c++}"
 export KACHE_CC_EXTRA_ALLOWLIST_FLAGS="-fzero-init-padding-bits=unions -flifetime-dse=1"
 unset GTEST_FILTER GTEST_REPEAT GTEST_TOTAL_SHARDS GTEST_SHARD_INDEX
@@ -56,6 +58,17 @@ run_tests() {
     " "$@" <"$BUILD/meson-logs/testlog.json"
 }
 
+run_units() {
+    "$XSH" "$HERE/fma-cases.xsh" -- "$AGX_FMA_RTE_CASES" || return 1
+    run_tests agx_tests || return 1
+    jaq --from xml -se '
+        [.. | objects | select(.t == "testcase") | .a] |
+        length == 3208 and (map([.classname, .name]) | unique | length == 3208) and
+        all(.[]; .status == "run" and .result == "completed") and
+        any(.[]; .classname == "NativeFMA" and .name == "ExactDyadicOracle")
+    ' "$BUILD/agx_tests.xml"
+}
+
 receipt() {
     M0_RECEIPT_STARTED_EPOCH=$START "$PY" "$HERE/tools/receipt.py" \
         "id=$1" "outcome=$2" "backend=host-build" "machine=$MACHINE" \
@@ -82,7 +95,7 @@ if configure_mesa >"$LOG" 2>&1; then
         compiler=pass_build
     fi
     if "$NINJA" -C "$BUILD" src/aurora/compiler/agx_tests >>"$LOG" 2>&1 &&
-        run_tests agx_tests >>"$LOG" 2>&1; then
+        run_units >>"$LOG" 2>&1; then
         units=pass_build
     fi
 fi

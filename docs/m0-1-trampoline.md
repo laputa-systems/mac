@@ -25,19 +25,11 @@ hashes and exits nonzero if any gate fails. It writes receipts under
 | M0.1-005 | Kernel starts /init and PID 1 emits its own sentinel |
 | M0.1-006 | Corrupt FDT magic, trampoline jump observed, QEMU alive without banner or sentinel after 45 seconds |
 
-## Mesa musl lane (M2-C early evidence)
+## Mesa musl lane
 
-`patches/mesa-drm-shim-musl.patch` fixes the pinned Mesa
-drm-shim on musl: `off64_t` typedef when `!_LARGEFILE64_SOURCE`,
-glibc-only `_LARGEFILE64_SOURCE`, `*64` wrappers/aliases guarded
-to glibc, musl `ioctl` signature + unsigned-int cast, glibc-only
-time64 forwarders. With the patch applied to the locked Mesa
-tree, `run-mesa.sh` passes on Threadripper:
-`M0-MESA-001 pass_build` (shim library built,
-`asahi-aurora-kick-0x3` test passed). Full `--suite asahi` still
-fails to build one unrelated CLC helper (missing
-`clang/Config/config.h` on this host); the shim tests themselves
-pass. Lane C should upstream the patch where possible.
+[Host graphics qualification](../qualification/emulated/mesa.md)
+covers the shim, direct AGX3 compiler tests and the full donor unit
+suite separately. None of those cases runs in the trampoline guest.
 
 ## Why the first boot faulted
 

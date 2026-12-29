@@ -4,7 +4,12 @@ Date: 2026-12-28. Scope: roadmap M0 items 1–7, executed as a bounded tranche o
 
 ## Verdict
 
-qemu-sptm (`darwin` machine at `bad6336`) is a usable first experiment for Apple-UART, AIC, generic-timer and ADT/boot-args contract testing under TCG on both Linux x86-64 and macOS arm64. It is not a Linux boot platform: its loader is XNU-kernelcache-specific, so neither the pinned Aura payload nor the pinned Aurora Linux `Image` can start on it (exact loader assertions recorded under M0-AURA-001 / M0-LINUX-001). HVF cannot run the machine at all (EL2 guest rejected). No new device models were added in this tranche; the models that exist were sufficient for the sentinel/AIC/FIQ contracts, and the binding constraint is the loader/boot contract, not missing UART/AIC/timer models. Recommendation: keep qemu-sptm as a contract-harness donor only. Do not fund a full SoC rewrite from M0 evidence; that remains a separate owner decision. Toolchain work proceeds on Linux x86-64 (primary) and macOS arm64 (secondary); Apple hardware is required only for native qualification (M3+), and for tethered proxy traces when a dedicated bare-metal M1 is assigned.
+qemu-sptm (`darwin` machine at `bad6336`) runs Apple UART, AIC,
+generic timer and ADT tests under TCG on Linux x86-64 and macOS arm64.
+The kernelcache loader rejects direct Aura and Linux Image inputs.
+[The later trampoline](m0-1-trampoline.md) boots that same Linux
+Image through PID 1 under TCG. HVF rejects the EL2 guest. The tables
+below preserve the direct-loader results.
 
 ## Hosts and backends
 

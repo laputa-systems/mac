@@ -7,7 +7,7 @@ The runner verifies the SHA-256 before unpacking a fresh tree and applying
 because a prepared tree can contain unrecorded changes. Use `MESA_LIBC=glibc`
 to omit the musl patch on glibc hosts.
 
-Use Python Meson, Ninja, jaq, Kache and the build dependencies for Aurora
+Use Python Meson, Ninja, jaq with XML support, XSH, Kache and the build dependencies for Aurora
 Gallium, including Mako, packaging, libdrm, SPIRV-Tools, LLVM and the LLVM
 SPIR-V translator. Mesa builds its own OpenCL compiler for libagx. Install
 Clang's C++ development headers as well as its resource headers and shared
@@ -15,7 +15,7 @@ library, matching the LLVM selected by `llvm-config`. A successful Meson
 configure alone does not verify these headers.
 
 ```sh
-CC=clang CXX=clang++ MESON=/usr/bin/meson NINJA=/usr/bin/ninja PYTHON=/usr/bin/python3 \
+XSH=../stuff/fleet/xsh CC=clang CXX=clang++ MESON=/usr/bin/meson NINJA=/usr/bin/ninja PYTHON=/usr/bin/python3 \
     sh qualification/emulated/run-mesa.sh
 ```
 
@@ -44,9 +44,14 @@ stay private.
   These cover compute emission and rejection paths, vertex and fragment
   compilation from lowered NIR, and graphics program encoding.
 * `M0-MESA-003` runs the donor's `agx_tests` GoogleTest binary without a
-  filter. Inspect `mesa-build/agx_tests.xml` for individual failures and
-  skips. The optional `NativeFMA.ExactDyadicOracle` case needs an external
-  `AGX_FMA_RTE_CASES` file that the locked archive does not include.
+  filter. The runner requires 3,208 unique completed cases in
+  `mesa-build/agx_tests.xml`, including `NativeFMA.ExactDyadicOracle`.
+  The locked archive omits its input. `fma-cases.xsh` generates 32,844
+  binary32 cases on both sides of the normal/subnormal boundary for both
+  signs. It uses integer products to decide whether round-to-nearest-even
+  reaches the smallest normal before flushing subnormals to signed zero.
+  The SHA-256 of `fma-rte.txt` is
+  `1f77252de0ef847d7984133fd75b9f7446f6e576cc564e76867f989810a79426`.
 
 These receipts describe host builds and tests. They do not establish rendered
 pixels, kernel DRM operation, shader-db coverage or Apple hardware behavior.
