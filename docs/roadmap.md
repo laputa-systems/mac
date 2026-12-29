@@ -90,13 +90,20 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   remain open there. No new Chromium builds for Apple qualification.
 - Laputa switched Workstation to XTTY in `90a9980b`. Keep the
   [experimental evidence](m1-m2.md#experimental-xtty-session) and
-  independent Ghostty oracle. The published ARM64 binary exits 127 on
-  both Aurora kernels. Require [three successful startup checks](virtual-page-size.md#compare-arm64-executable-startup)
-  after adopting the [Crabc fix](https://github.com/joshuarli/crabc/pull/161).
-  Keep multilingual failures and resolve font distribution in Laputa.
-  Verify runtime RELRO independently of load alignment. The musl test
-  needs a 16 KiB common page size for the relocated data to be read-only.
-  Qualify the same immutable generation on 4 KiB and on distributed and
+  independent Ghostty oracle. Crabc #161 (startup) and #162 (pthread
+  stacks) are released as `82def1ec`; an XTTY built with Forge from
+  that sysroot passes [startup on all three kernels](virtual-page-size.md#compare-arm64-executable-startup)
+  with 16 KiB-aligned RELRO. The published ARM64 binary still predates
+  the fixes and exits 127 on both Aurora kernels, as does the
+  68c0a7d5-pinned XSH release; the XSH pin bump to `82def1ec` is in
+  review. The runtime probe against `82def1ec` exposed hardcoded
+  4096-byte `sysconf`/`getpagesize` in Crabc
+  ([#163](https://github.com/joshuarli/crabc/pull/163) fixes it);
+  requalify XSH, XTTY and the probe against its release before
+  downstream adoption. Arabic pixel failure is waived by the owner;
+  font distribution stays a Laputa follow-up. Verify runtime RELRO
+  independently of load alignment (16 KiB common page size). Qualify
+  the same immutable generation on 4 KiB and on distributed and
   source-built 16 KiB Aurora with the full session corpus. Follow
   canonical adoption of native Manganese/Vanadium, Play, View and img.
   Keep BSP and hardware work independent of browser readiness. Do not
@@ -117,7 +124,12 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   and rendered AGX pixels remain open.
 - Use the [J313 rehearsal](j313.md) before physical work. Keep the
   [installer](m1-m2.md) fixture-only. Verified terminal and
-  kiosk images now exercise activation and fallback. APFS free-space discovery,
+  kiosk images now exercise activation and fallback. The
+  [integrated diagnostic candidate](m1-m2.md#assemble-the-integrated-diagnostic-candidate)
+  joins the diagnostic initrd, `boot.json`, firmware binding, ESP disk
+  and XFS state into one exercised artifact set; an SSH server source,
+  the canonical Mesa recipe and XSH `pivot_root` remain declared gaps.
+  APFS free-space discovery,
   disposable guest installation, recovery and native boot policy remain
   open. Retain all input, audio safety and physical testing gates above.
 - Hosted amd64 and arm64 Linux run the emulators, qualify bootloader

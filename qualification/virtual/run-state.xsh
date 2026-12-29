@@ -9,7 +9,7 @@ proc verified(source: Path, dest: Path, digest: Str) {
   guard hash.digest_file(dest, "sha256")?.hex() == digest else { fail f"changed {source}" }
 }
 
-cli main(bundle: Path, payload: Path, extracted: Path) {
+cli main(bundle: Path, payload: Path, extracted: Path, activation_sha = "d36cd82a5cd179e81a53dfd806be14308393bdae0358354ddbf829dc8211015f") {
   let lock = admission.acquire()?
   let repo = fp"{e"XSH_MODULE_PATH"?}"
   let head = run.text git --no-replace-objects -C $repo rev-parse HEAD
@@ -18,7 +18,7 @@ cli main(bundle: Path, payload: Path, extracted: Path) {
     guard !("," in work.display()) else { fail "unsupported QEMU drive path" }
     let records = work / "generations"
     records.mkdir()
-    verified(bundle / "generations/activation.json", records / "activation.json", "d36cd82a5cd179e81a53dfd806be14308393bdae0358354ddbf829dc8211015f")
+    verified(bundle / "generations/activation.json", records / "activation.json", activation_sha)
     let initial = activation.activation_status(records)?
     let images = initial.admission_policy.images
     for item in images {
