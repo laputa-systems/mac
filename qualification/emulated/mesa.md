@@ -2,10 +2,10 @@
 
 On Alpine Linux, place the `mesa-aurora` source archive from `sources.lock`
 at `.work/tmp/artifacts/mesa.tar.gz` or set `MESA_ARCHIVE` to its path.
-The runner verifies the SHA-256 before unpacking a fresh tree and applying
-`patches/mesa-drm-shim-musl.patch`. It rejects the former `MESA_DIR` override
-because a prepared tree can contain unrecorded changes. Use `MESA_LIBC=glibc`
-to omit the musl patch on glibc hosts.
+The runner verifies the SHA-256 before unpacking a fresh tree. It rejects
+the former `MESA_DIR` override because a prepared tree can contain unrecorded
+changes. Use `MESA_LIBC=glibc` to omit `patches/mesa-drm-shim-musl.patch` on
+glibc hosts. Both profiles apply `patches/mesa-agx-scalar-channels.patch`.
 
 Use Python Meson, Ninja, jaq with XML support, XSH, Kache and the build dependencies for Aurora
 Gallium, including Mako, packaging, libdrm, SPIRV-Tools, LLVM and the LLVM
@@ -19,10 +19,18 @@ XSH=../stuff/fleet/xsh CC=clang CXX=clang++ MESON=/usr/bin/meson NINJA=/usr/bin/
     sh qualification/emulated/run-mesa.sh
 ```
 
-Use Clang 23.1.8 for the qualified musl build. With the same pinned donor
-and Meson optimization level, GCC 15.2.0 fails half-precision packing and
-texture publication fusion checks. The runner respects the caller's
-compiler choice and reports those failures.
+For GCC, substitute `CC=gcc CXX=g++`. To retain both runs, set a separate
+`M0_WORK` directory for each compiler.
+
+The AGX scalar checks read `channels_m1` directly. On x86_64, this
+three-bit field spans bits 38–40 of the packed operand. In GCC 15.2 at
+`-O2`, dead store elimination can drop the byte containing bit 40 when
+passing a local operand copy to `agx_channels`. This can make a scalar
+look like a five-channel vector or vice versa. Testing the stored count
+minus one against zero keeps the same meaning and avoids the extra copy
+in the half-precision packer and texture fusion checks. Retire the patch
+when the locked donor or supported compilers handle these checks correctly
+without it. Verify both builds against the full suite first.
 
 The runner checks the Kache daemon connection and wraps the C and C++
 compilers. Set `CC` and `CXX` to unwrapped compilers if needed. The two
