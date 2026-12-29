@@ -11,7 +11,7 @@ const terminal_pin = "4dd5efb23ee9b69699a29beabc3c1ffbbd532d2a4342e7e0a9698779e4
 const kiosk_pin = "07c6a9726e823dba5af00072db6f2331160062a91afcfd1da0f36aa9ca40deea"
 enum FixtureProfile { Terminal, Kiosk }
 type Generation = {profile: FixtureProfile, generation_sha256: Str, build_plan_sha256: Str}
-error FixtureError = WrongManifest | DamagedFile | WrongReceipt | WrongFormat | WrongTarget | WrongProfile | WrongPlan
+error FixtureError = DamagedBsp | ExistingOutput | WrongManifest | DamagedFile | WrongReceipt | WrongFormat | WrongTarget | WrongProfile | WrongPlan
 
 pure label(role: FixtureProfile) -> Str {
   match role {
@@ -112,7 +112,7 @@ proc publish(state: Path, bundle: Path, expected: Str, role: FixtureProfile, app
 }
 
 proc stage_j313(inputs: Path, output: Path, terminal: Path, kiosk: Path) {
-  guard !output.exists() else { fail "require fresh experimental output" }
+  guard !output.exists() else { return Err(FixtureError.ExistingOutput("require fresh experimental output")) }
   let scratch = fs.tempdir_in(output.parent())?
   let bundle = scratch.host_path()? / "j313"
   bundle.mkdir()
@@ -123,7 +123,9 @@ proc stage_j313(inputs: Path, output: Path, terminal: Path, kiosk: Path) {
     guard fields.len() == 2 and rx"^[A-Za-z0-9][A-Za-z0-9._-]*$".matches(fields[1]) else { fail "invalid BSP pin" }
     let copy = bundle / fields[1]
     let _ = fs.copy_file(inputs / fields[1], copy, overwrite: false)?
-    guard hash.digest_file(copy, "sha256")?.hex() == fields[0] else { fail f"wrong {fields[1]} digest" }
+    guard hash.digest_file(copy, "sha256")?.hex() == fields[0] else {
+      return Err(FixtureError.DamagedBsp(f"wrong {fields[1]} digest"))
+    }
   }
   pins.copy(to: bundle / "experimental.sha256")
   let state = scratch.host_path()? / "trial"
@@ -169,6 +171,12 @@ cli main(terminal: Path, terminal_sums: Str, kiosk: Path, kiosk_sums: Str, j313_
   assert decode_generation({...receipt, build_plan_sha256: receipt.generation_sha256}, plan) is Err(FixtureError.WrongPlan {..})
   assert decode_generation({...receipt, generation_sha256: "broken"}, plan) is Err(FixtureError.WrongPlan {..})
   tempdir fixture {
+    let output = fixture / "experimental"
+    (fixture / "aura-boot.macho").write("wrong board payload")
+    assert stage_j313(fixture, output, terminal, kiosk) is Err(FixtureError.DamagedBsp {..})
+    assert !output.exists()?
+    output.mkdir()
+    assert stage_j313(fixture, output, terminal, kiosk) is Err(FixtureError.ExistingOutput {..})
     let state = fixture / "generations"
     state.mkdir()
     let base = publish(state, terminal, terminal_sums, Terminal)?
