@@ -4,11 +4,12 @@ use qualification.virtual.signature
 
 type Report = {at_pagesz: Int, expected: Int, accepted: Bool}
 type RootReport = {
-  at_pagesz: Int, uart_irqs: Int, loop_live: Bool, root_readonly: Bool, sig_enforce: Str, receipt_sha256: Str,
+  at_pagesz: Int, uart_irqs: Int, loop_live: Bool, disk_irqs: Int, root_readonly: Bool, sig_enforce: Str, receipt_sha256: Str,
   pid1_argv: List[Str], pid1_exe: Str, scanner_pid: Int, scanner_argv: List[Str],
 }
 const terminal_receipt = "c76b1a10cacc34e1883aa4ccd34207da841ecadadfbc1b5c0e2cc402a33c215c"
 const terminal_ext4 = "f852371022b450d8860e8124958eb17275bb32d34c973c941043463f33d97a73"
+const terminal_image = "64fbae862a7c7e6fa85e9383064eae5beab67d90905c00a6b3b3cc58aa6482aa"
 
 proc result_frame(log: Path, uboot: Str) -> Result[Str] {
   let transcript = log.read_text()?
@@ -42,10 +43,11 @@ proc verify_boot(log: Path, uboot: Str, expected: Int) {
   print f"pass_emulated Aura -> U-Boot -> Aurora -> XSH {frame}"
 }
 
-proc verify_terminal(log: Path, uboot: Str) {
+proc verify_terminal(log: Path, uboot: Str, from_disk: Bool) {
   let frame = result_frame(log, uboot)?
   let report = json.decode(frame)?.require_exact(RootReport)?
-  guard report.at_pagesz == 16384 and report.uart_irqs > 0 and report.sig_enforce == "Y" and report.loop_live and report.root_readonly and
+  let storage_ok = if from_disk { !report.loop_live and report.disk_irqs > 0 } else { report.loop_live and report.disk_irqs == 0 }
+  guard report.at_pagesz == 16384 and report.uart_irqs > 0 and report.sig_enforce == "Y" and storage_ok and report.root_readonly and
       report.receipt_sha256 == terminal_receipt and report.pid1_exe == "/root/usr/bin/xsh" and
       report.pid1_argv == ["/bin/xsh", "--", "/init"] and report.scanner_pid > 1 and
       report.scanner_argv == ["/bin/xsh", "--", "/usr/bin/xinit", "scan", "boot"] else {
@@ -54,32 +56,67 @@ proc verify_terminal(log: Path, uboot: Str) {
   print f"pass_emulated read-only Laputa terminal {frame}"
 }
 
-cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Path, terminal_root = "") {
+proc login_fixture(root: Path) -> Result[Str] {
+  let password = random.secure_bytes(12)?.hex()
+  let hash = applet.hash_password(password, "sha512")?
+  let session = root / "session"
+  for dir in ["dev", "proc", "usr", "etc", "home", "tmp"] { (session / dir).mkdir() }
+  (session / "bin").symlink(to: p"usr/bin")
+  (session / "tmp").chmod(0o1777)
+  (session / "etc/passwd").write("root:x:0:0:root:/:/bin/false\nserial:x:1000:1000:Serial test:/home/serial:/bin/xshi\n")
+  (session / "etc/group").write("root:x:0:\nserial:x:1000:\n")
+  (session / "etc/shadow").write(f"root:*:0:0:99999:7:::\nserial:{hash}:20000:0:99999:7:::\n", mode: 0o600)
+  p"qualification/virtual/serial-check.xsh".copy(to: session / "check.xsh")
+  password
+}
+
+cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Path, terminal_root = "", terminal_disk = "", serial_login = false, build_dir = "") {
+  guard terminal_root == "" or terminal_disk == "" else { fail "select only one terminal root" }
+  let disk = if terminal_disk == "" { null } else { fp"{terminal_disk}" }
+  guard !serial_login or disk != null else { fail "serial login requires a terminal disk" }
+  guard build_dir == "" or disk != null else { fail "source kernel requires a terminal disk" }
+  if disk != null { hosted.verify(disk, terminal_image) }
   guard !work.exists() else { fail "expected a fresh chain directory" }
   let base = signature.payload_root(payload)?
   hosted.uboot_layout(uboot.read_bytes()?)
   let kernel = work / "kernel"
   let board = p"dtb/apple/t8103-j274.dtb"
-  archive.extract(payload, kernel, .Tar, members: [fp"{base}/Image", fp"{base}/{board}"], strip_components: 1)
+  let modules = p"lib/modules/7.4.0-aurora26"
+  let driver = modules / "kernel/drivers" / (if disk != null { "virtio/virtio_mmio.ko" } else { "block/loop.ko" })
+  let terminal = terminal_root != "" or disk != null
+  if build_dir == "" {
+    let drivers = if terminal { [fp"{base}/{driver}"] } else { [] }
+    archive.extract(payload, kernel, .Tar, members: [fp"{base}/Image", fp"{base}/{board}", @drivers], strip_components: 1)
+  } else {
+    let reference = work / "reference"
+    archive.extract(payload, reference, .Tar, members: [fp"{base}/config", fp"{base}/{modules}/modules.order", fp"{base}/{board}"], strip_components: 1)
+    signature.stage_source(fp"{build_dir}", kernel, reference, selected: [driver])
+    signature.platform(kernel / "Image", kernel / "module-signing-cert.der", kernel / modules)
+  }
+  print f"Image={hosted.digest(kernel / "Image")?}"
   let root = work / "root"
   (root / "proc").mkdir()
   xsh.copy(to: root / "xsh")
-  if terminal_root == "" {
+  if !terminal {
     p"qualification/virtual/page-size-init.xsh".copy(to: root / "init")
   } else {
     (root / "sys").mkdir()
     (root / "root").mkdir()
-    fp"{terminal_root}".copy(to: root / "root.ext4")
-    hosted.verify(root / "root.ext4", terminal_ext4)
+    if disk == null {
+      fp"{terminal_root}".copy(to: root / "root.ext4")
+      hosted.verify(root / "root.ext4", terminal_ext4)
+    }
     (root / "receipt.sha256").write(terminal_receipt)
-    let driver = p"lib/modules/7.4.0-aurora26/kernel/drivers/block/loop.ko"
-    archive.extract(payload, work / "modules", .Tar, members: [fp"{base}/{driver}"], strip_components: 1)
-    (work / "modules" / driver).copy(to: root / "loop.ko")
+    (kernel / driver).copy(to: root / driver.name())
     p"qualification/virtual/root-init.xsh".copy(to: root / "init")
   }
+  let password = if serial_login {
+    work.chmod(0o700)
+    login_fixture(root)?
+  } else { null }
   archive.create(work / "initrd", root, [p"."], .Cpio)
   let digest = hosted.digest(uboot)?
-  let dtb = kernel / board
+  let dtb = (if build_dir == "" { kernel } else { work / "reference" }) / board
   let adt = work / "chain.adt"
   let kc = work / "chain.kc"
   let image = kernel / "Image"
@@ -94,7 +131,8 @@ cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Pa
     fail "chain payload exceeds its RAM slot"
   }
   let control = work / "control.dtb"
-  run python3 qualification/emulated/tools/fdt_edit.py $dtb $control "" 0x80ba08000 $size --cpu-domain
+  let mode = if disk != null { "--virtio-disk" } else { "--cpu-domain" }
+  run python3 qualification/emulated/tools/fdt_edit.py $dtb $control "" 0x80ba08000 $size $mode
   let entry = work / "entry"
   let object = work / "entry.o"
   run clang -target aarch64-none-elf -c qualification/emulated/linux-trampoline/aura.S -o $object
@@ -108,11 +146,14 @@ cli main(work: Path, qemu: Path, aura: Path, uboot: Path, payload: Path, xsh: Pa
   ramdisk.truncate(67108864)
   run cat $initrd >> $ramdisk
   let machine = darwin.Machine(qemu:, kc:, adt:, tc:, ramdisk:)
-  if terminal_root != "" {
+  if terminal {
     let log = work / "terminal.log"
     let args = "XSH_LINUX_REAL=1 XSH_UNIX_REAL=1 LAPUTA_GENERATION_ID=current LAPUTA_BOOT_SERIAL=1"
-    darwin.boot(machine, .Booti(args, size), log, serial_status: true)
-    verify_terminal(log, digest)
+    let session = if disk != null { darwin.DiskRoot(disk, password) } else { darwin.LoopRoot }
+    darwin.boot(machine, .Booti(args, size), log, terminal: session)
+    if disk != null { hosted.verify(disk, terminal_image) }
+    verify_terminal(log, digest, disk != null)
+    if serial_login { print "pass_emulated interactive serial login and logout" }
     return
   }
   darwin.boot(machine, .MissingVector, work / "no-vector.log")

@@ -31,8 +31,10 @@ proc prepare(dir: Path, modules: Path, seed: Path) -> Result[Path] {
   initrd
 }
 
-cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false, workstation = "") {
+cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false, workstation = "", xtty = "") {
   let desktop = !workstation.is_empty()
+  let candidate = !xtty.is_empty()
+  guard !candidate or (!desktop and !kiosk) else { fail "select only one desktop profile" }
   guard !desktop or (!kiosk and payload.is_empty() and seed.is_empty() and build_dir.is_empty()) else {
     fail "Workstation requires its own Laputa kernel and profile"
   }
@@ -43,28 +45,33 @@ cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false, wor
   let sums = (current / "SHA256SUMS").read_lines()?
   for file in ["build-plan.json", "generation.json", "disk.img", "vmlinuz"] {
     let digest = hash.digest_file(current / file, "sha256")?.hex()
-    guard f"{digest}  {file}" in sums else { fail f"wrong {file}" }
+    guard [line for line in sums if line.ends_with(f"  {file}")] == [f"{digest}  {file}"] else { fail f"wrong {file}" }
     print f"{digest}  {file}"
   }
   let generation = json.read(current / "generation.json")?.require(Generation)?
-  let profile = if desktop { workstation_profile.profile } else if kiosk { ghostty.profile } else { terminal.profile }
+  let profile = if candidate {
+    system_profile.load_system_profile("qemu-xtty", fp"{xtty}/profiles")?
+  } else if desktop { workstation_profile.profile } else if kiosk { ghostty.profile } else { terminal.profile }
   guard generation.profile == profile.name and generation.target == "aarch64-linux-musl" else {
     fail f"expected ARM64 {profile.name}"
   }
   let packages = [pkg.package_name for pkg in generation.artifacts]
-  for app in ["tinyland", "ghostty-custom", "font-ttf-dejavu-sans"] {
-    guard app in packages else { fail f"missing {app}" }
-  }
-  if desktop {
+  if desktop or candidate {
     for app in system_profile.runtime_roots(profile, "aarch64") {
-      guard app in packages else { fail f"missing Workstation root {app}" }
+      guard app in packages else { fail f"missing {profile.name} root {app}" }
     }
+  }
+  if candidate {
+    guard system_profile.forbidden_runtime_packages(profile, packages).is_empty() else { fail "forbidden candidate package" }
   } else {
-    guard "chromium" not in packages else { fail "unexpected browser dependency" }
+    for app in ["tinyland", "ghostty-custom", "font-ttf-dejavu-sans"] {
+      guard app in packages else { fail f"missing {app}" }
+    }
+    guard desktop or "chromium" not in packages else { fail "unexpected browser dependency" }
   }
   if kiosk or desktop {
     guard "play" in packages and "ffmpeg" in packages else { fail "missing kiosk media packages" }
-  } else {
+  } else if !candidate {
     guard "play" not in packages else { fail "unexpected terminal dependency on Play" }
   }
   let arm = vm.qemu_target("Linux", "aarch64")?
@@ -90,6 +97,11 @@ cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false, wor
         fail "missing 16 KiB initrd report"
       }
     }
+  }
+  if candidate {
+    let expected = if payload == "" { 4096 } else { 16384 }
+    let reports = outputs.console_log.read_lines()? |> where .starts_with("LAPUTA_XTTY ")
+    guard reports == [f"LAPUTA_XTTY AT_PAGESZ={expected}"] else { fail "wrong candidate page size" }
   }
   if kiosk {
     let console = outputs.console_log.read_lines()?

@@ -1,0 +1,50 @@
+diff --git a/hw/arm/darwin.c b/hw/arm/darwin.c
+index 2cf30cd..3b223f3 100644
+--- a/hw/arm/darwin.c
++++ b/hw/arm/darwin.c
+@@ -55,6 +55,7 @@ struct DarwinState {
+     DeviceState           *aic;
+     bool                   t8103_dvfs;
+     bool                   t8103_uart;
++    bool                   laputa_disk;
+     struct xnu_boot_info   bootinfo;
+     qemu_irq               irqs[DARWIN_MACHINE_NUM_IRQS];
+ };
+@@ -258,6 +259,11 @@ static void darwin_init(MachineState *ms) {
+     assert(0 == arm_io_ranges[0]); // child bus phys addr must be zero
+
+     s->aic = apple_aic_create(adt_find_node(dt_root, "arm-io/aic"), iobase);
++    if (s->laputa_disk) {
++        /* Synthetic transport outside the T8103 peripheral map. */
++        sysbus_create_simple("virtio-mmio", 0x400000000ULL,
++                             apple_aic_level_input(s->aic, 606));
++    }
+
+     struct dtree_node *uart0 = adt_find_node(dt_root, "arm-io/uart0");
+     if (!uart0) {
+@@ -335,6 +341,16 @@ static void darwin_set_dvfs(Object *obj, bool enabled, Error **errp)
+     DARWIN_MACHINE(obj)->t8103_dvfs = enabled;
+ }
+
++static bool darwin_get_disk(Object *obj, Error **errp)
++{
++    return DARWIN_MACHINE(obj)->laputa_disk;
++}
++
++static void darwin_set_disk(Object *obj, bool enabled, Error **errp)
++{
++    DARWIN_MACHINE(obj)->laputa_disk = enabled;
++}
++
+ static bool darwin_get_uart(Object *obj, Error **errp)
+ {
+     return DARWIN_MACHINE(obj)->t8103_uart;
+@@ -346,6 +362,8 @@ static void darwin_set_uart(Object *obj, bool enabled, Error **errp)
+ }
+
+ static void darwin_machine_class_init(ObjectClass *oc, const void *data) {
++    object_class_property_add_bool(oc, "laputa-disk", darwin_get_disk,
++                                  darwin_set_disk);
+     object_class_property_add_bool(oc, "t8103-uart", darwin_get_uart,
+                                   darwin_set_uart);
+     object_class_property_add_bool(oc, "t8103-dvfs", darwin_get_dvfs,

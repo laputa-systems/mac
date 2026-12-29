@@ -155,6 +155,7 @@ class Mode(Enum):
     BASELINE = ""
     CORRUPT = "--corrupt-magic"
     CPU_DOMAIN = "--cpu-domain"
+    DISK = "--virtio-disk"
     NO_OPP = "--cpu-domain-no-opp"
 
 
@@ -165,11 +166,11 @@ def select_emulated_devices(root: Node, mode: Mode = Mode.BASELINE) -> None:
     ]
     cpu_props = {"compatible", "device_type", "reg"}
     devices = ["serial@235200000", "interrupt-controller@23b100000"]
-    if mode in (Mode.CPU_DOMAIN, Mode.NO_OPP):
+    if mode in (Mode.CPU_DOMAIN, Mode.NO_OPP, Mode.DISK):
         names.append("opp-table-0")
         devices.append("performance-controller@210e20000")
         cpu_props.update(("performance-domains", "#cooling-cells"))
-        if mode is Mode.CPU_DOMAIN:
+        if mode is not Mode.NO_OPP:
             cpu_props.add("operating-points-v2")
     root.children = [root.find(name) for name in names]
     aliases = root.find("aliases")
@@ -183,6 +184,15 @@ def select_emulated_devices(root: Node, mode: Mode = Mode.BASELINE) -> None:
     for device in soc.children:
         device.children = []
         device.props = [prop for prop in device.props if prop[0] != "power-domains"]
+    if mode is Mode.DISK:
+        aic = soc.find("interrupt-controller@23b100000")
+        disk = Node("virtio_mmio@400000000")
+        disk.set_prop("compatible", b"virtio,mmio\0")
+        disk.set_prop("reg", struct.pack(">QQ", 0x400000000, 0x200))
+        disk.set_prop("interrupt-parent", dict(aic.props)["phandle"])
+        disk.set_prop("interrupts", struct.pack(">III", 0, 606, 4))
+        disk.set_prop("dma-coherent", b"")
+        root.children.append(disk)
 
 
 def main():

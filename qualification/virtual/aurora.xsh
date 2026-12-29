@@ -22,14 +22,8 @@ export proc bundle(dir: Path, payload: Path, build: Str) -> Result[Bundle, Error
   if build == "" {
     archive.extract(payload, kernel, .Tar, strip_components: 1)
   } else {
-    let out = fp"{build}"
-    archive.extract(out / "modules.tar", kernel, .Tar)
-    (out / "Image").copy(to: kernel / "Image")
-    (out / "module-signing-cert.der").copy(to: kernel / "module-signing-cert.der")
     archive.extract(payload, dir / "reference", .Tar, members: [fp"{base}/config", fp"{base}/lib/modules/{version}/modules.order"], strip_components: 1)
-    guard (dir / "reference/config").read_bytes()? == (out / "config").read_bytes()? else { fail "config mismatch" }
-    let order = dir / "reference" / f"lib/modules/{version}/modules.order"
-    guard order.read_bytes()? == (modules / "modules.order").read_bytes()? else { fail "module inventory mismatch" }
+    signature.stage_source(fp"{build}", kernel, dir / "reference")
   }
   let image = kernel / "Image"
   signature.platform(image, kernel / "module-signing-cert.der", modules)

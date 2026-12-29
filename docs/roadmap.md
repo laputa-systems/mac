@@ -1,6 +1,6 @@
 # Apple Silicon Laputa — roadmap
 
-Owner direction 2026-12-28: Tier 2 experimental platform enablement, headless-first. Target native Laputa Linux on Apple Silicon (initial physical board J313/T8103 M1 Air), not a macOS desktop or distribution fork. No implementation or qualification claimed by this initial roadmap.
+Owner direction 2026-12-29. M0.2 is accepted within the modeled scope. Keep the headless-first Tier 2 target of native Laputa Linux on J313/T8103. The next software gate is the canonical ARM64 desktop on both 16 KiB Aurora kernels. Physical M1 boot and graphics remain unqualified.
 
 ## Architecture and boundaries
 
@@ -19,7 +19,7 @@ These immutable revisions are discovery snapshots, not an asserted coherent rele
 | [m1n1](https://github.com/AsahiLinux/m1n1/tree/90426ccbd32c8b1b734a3f51fb1acb5187c971f1) | 90426ccbd32c8b1b734a3f51fb1acb5187c971f1 | development proxy/trace oracle |
 | [qemu-sptm](https://github.com/jprx/qemu-sptm/tree/bad6336fb24211f8c4e8e946c259bd5b12417340) | bad6336fb24211f8c4e8e946c259bd5b12417340 | primary machine-emulation donor to evaluate |
 | [darwin-vm](https://github.com/jprx/darwin-vm/tree/edfc19433da8d04d5927a7b1932acce4034f307c) | edfc19433da8d04d5927a7b1932acce4034f307c | donor boot/ADT tooling; verify actual submodule pin too |
-| [Darling action](https://github.com/laputa-systems/action-macos-27-emulated/tree/8819e6078b238c6871c0435528e074a67dda0bc9) | 8819e6078b238c6871c0435528e074a67dda0bc9 | optional qualified Darwin CLI tests; F4/license review open |
+| [Darling action](https://github.com/laputa-systems/action-macos-27-emulated/tree/8819e6078b238c6871c0435528e074a67dda0bc9) | 8819e6078b238c6871c0435528e074a67dda0bc9 | optional qualified Darwin provisioning CLI only. Keep it outside the BSP and Linux desktop graphs |
 
 ## M0: headless BSP feasibility (first-class, not deferred)
 
@@ -48,7 +48,7 @@ Coordinator owns artifact/receipt schemas, locks, profile interface, dependency 
 
 ## Milestones and gates
 
-M0 donor/contract preflight as above. M1 virtual ARM64 desktop: immutable generation, screenshot/input proof, services, browser, audio fixture, 16 KiB portability, recovery and negative tests; upstream generic fixes. M2 reproducible Apple bundle + emulated/replay proof as feasible: tested matched donor lock, DT/config verification, per-device firmware manifest, installer dry-run and rollback, no hardware-only claim. M3 first physical J313 boot via proven boot chain: console/SSH, disk, Wi-Fi, input, correct generation, safe rollback; tethered logs. M4 native desktop: AGX hardware render + DCP scanout, Ghostty, Chromium, multi-touch, USB-C, brightness, battery, audio protection, sleep/wake; actual native test IDs and results. M5 automated native qualification: power and idle comparisons on same device with stock Aurora and macOS, crash/recovery, upgrades and repeatability; distribution only after recovery and release gates. Extend J274 and M1 Max only after explicit board profiles; other SoCs not inferred from M1.
+M0 donor/contract preflight as above. M1 virtual ARM64 desktop: immutable generation, screenshot/input proof, services, browser, audio fixture, 16 KiB portability, recovery and negative tests; upstream generic fixes. M2 reproducible Apple bundle + emulated/replay proof as feasible: tested matched donor lock, DT/config verification, per-device firmware manifest, installer dry-run and rollback, no hardware-only claim. M3 first physical J313 boot via proven boot chain: console/SSH, disk, Wi-Fi, input, correct generation, safe rollback; tethered logs. M4 native desktop: AGX hardware render + DCP scanout, qualified canonical terminal and browser, multi-touch, USB-C, brightness, battery, audio protection, sleep/wake; actual native test IDs and results. M5 automated native qualification: power and idle comparisons on same device with stock Aurora and macOS, crash/recovery, upgrades and repeatability; distribution only after recovery and release gates. Extend J274 and M1 Max only after explicit board profiles; other SoCs not inferred from M1.
 
 ## Executable policy and acceptance
 
@@ -67,17 +67,31 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   register. The opt-in [M0.2 chain](m0-2-chain.md) runs Stage 2 through
   U-Boot to Aurora and XSH. The immutable terminal root reaches the
   xinit scanner and answers a fixed serial request via its initramfs
-  observer. Storage discovery, Stage 1 loading and an interactive
-  login remain open. Keep device additions tied to an observed boot need.
+  observer. The separate [disk and login test](m0-2-chain.md#disk-backed-boot-and-interactive-serial-login)
+  boots the unmodified GPT image read-only over synthetic VirtIO on both
+  16 KiB kernels. A disposable account runs an interactive serial command
+  and logs out. Track prompt echo handling in XSH before retiring the
+  fixture guard. [Configured Stage 1](m0-2-chain.md#stage-1-storage-boundary)
+  reaches the missing ANS controller. Apple storage discovery and Stage 2
+  loading from the ESP remain open. Keep device additions tied to an
+  observed boot need.
 - The [standalone ARM64 terminal](m1-m2.md) passes under
   HVF and TCG. Both Aurora kernels also pass the terminal on 16 KiB
   pages under TCG. Keep [the page-size negative control](virtual-page-size.md) and
   retain the original kiosk and Workstation gates. The ARM64 kiosk passes
   on three kernels. The [68-package Workstation](m1-m2.md) passes on
   Laputa's 4 KiB kernel with local Play and Chromium builds. Verify
-  published inputs before changing either x86-only recipe. The separate
-  browser profile still needs PDF capture and DevTools attachment under
-  TCG. Repeat the full desktop proof on 16 KiB pages.
+  published Play and Crabc/XSH inputs before adoption. Preserve the
+  Chromium artifacts and existing Workstation and browser checks as
+  reference coverage. PDF capture and DevTools attachment under TCG
+  remain open there. No new Chromium builds for Apple qualification.
+- [The experimental XTTY session](m1-m2.md#experimental-xtty-session)
+  belongs to Laputa. Resolve its font policy there before promotion.
+  Qualify the same immutable generation on 4 KiB and on distributed and
+  source-built 16 KiB Aurora with the full session corpus. Follow
+  canonical adoption of native Manganese/Vanadium, Play, View and img.
+  Keep BSP and hardware work independent of browser readiness. Do not
+  expand AGX, DCP or SMC emulation without a separate decision.
 - [Kernel fidelity](kernel-fidelity.md) requires the distribution's
   Rust configuration, toolchain, board DTBs and complete signed module
   inventory. Repacking identical signed files is deterministic. Fresh
@@ -92,7 +106,8 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   compilers before retiring the patch. The [ARM64 runtime](../bsp/mesa/README.md)
   opens a GBM-backed GLES context with a test shim. Wayland packaging
   and rendered AGX pixels remain open.
-- Keep the [installer](m1-m2.md) fixture-only. Verified terminal and
+- Use the [J313 rehearsal](j313.md) before physical work. Keep the
+  [installer](m1-m2.md) fixture-only. Verified terminal and
   kiosk images now exercise activation and fallback. APFS free-space discovery,
   disposable guest installation, recovery and native boot policy remain
   open. Retain all input, audio safety and physical testing gates above.
