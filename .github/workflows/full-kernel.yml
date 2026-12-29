@@ -1,0 +1,43 @@
+name: Aurora full kernel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    env:
+      XSH: ${{ github.workspace }}/.work/stuff/fleet/xsh
+      XSH_MODULE_PATH: ${{ github.workspace }}
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: laputa-systems/stuff
+          ref: 44eb653cd6326ec48c21a5f799d9123e5effc8a9
+          path: .work/stuff
+          sparse-checkout: fleet
+          persist-credentials: false
+      - name: Test kernel configuration, signing and packaging controls
+        working-directory: bsp/kernel
+        run: ../../.work/stuff/fleet/xsht test
+      - name: Test the disk space gate
+        run: .work/stuff/fleet/xsht test tests/kernel_test.xsh
+      - run: sudo apt-get update
+      - name: Install ARM64 cross-build prerequisites
+        run: >-
+          sudo apt-get install -y --no-install-recommends
+          bc bison flex libelf-dev libssl-dev libdw-dev zlib1g-dev libxml2 cmake
+          gcc-aarch64-linux-gnu libc6-dev-arm64-cross cpio kmod rsync zstd xz-utils
+          python3 curl git build-essential openssl pkg-config ca-certificates
+      - name: Build the release kernel and verify the signed module archive
+        run: .work/stuff/fleet/xsh qualification/ci/full-kernel.xsh
