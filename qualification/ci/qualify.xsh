@@ -2,6 +2,23 @@ use hosted
 
 type Stats = {local_hits: Int, misses: Int, errors: Int}
 
+proc chain(tmp: Path, tree: Path, jobs: Str, baseline: Str) {
+  let source = tree.strip_prefix(fs.cwd()?)?
+  run git apply -p1 --directory=$source qualification/emulated/patches/t8103-dvfs.patch
+  run ninja -C $tree/build -j $jobs qemu-system-aarch64
+  let qemu = tree / "build/qemu-system-aarch64"
+  guard hosted.digest(qemu)? != baseline else { fail "DVFS rebuild reused the unpatched emulator" }
+  env ({QEMU_SPTM: qemu.display()}) {
+    run .work/stuff/fleet/xsh qualification/emulated/test-dvfs.xsh -- $tmp/m0/m01
+  }
+  let uboot = tmp / "m2-bsp/u-boot"
+  env ({OUT: uboot.display()}) { run sh bsp/u-boot/build.sh }
+  let guest = tmp / "xsh-aarch64"
+  hosted.guest_xsh(guest)
+  let work = tmp / "chain"
+  run .work/stuff/fleet/xsh qualification/emulated/run-chain.xsh -- $work $qemu $tmp/m2-bsp/aura/stage2/aura.bin $uboot/u-boot.bin $tmp/artifacts/kernel-dist.tar.xz $guest
+}
+
 proc emulated(tmp: Path, arch: Str, jobs: Str) {
   let archive_file = tmp / "qemu.tar.gz"
   let tree = tmp / "qemu"
@@ -11,7 +28,8 @@ proc emulated(tmp: Path, arch: Str, jobs: Str) {
     run ./configure --python=/usr/bin/python3 --target-list=aarch64-softmmu --without-default-features --enable-tcg --enable-fdt=internal --disable-werror --disable-docs
     run ninja -C build -j $jobs qemu-system-aarch64
   }
-  let qemu = tree / "build/qemu-system-aarch64"
+  let qemu = tmp / "qemu-sptm-stock"
+  run mv $tree/build/qemu-system-aarch64 $qemu
   let sha = hosted.digest(qemu)?
   env ({QEMU_SPTM: qemu.display()}) {
     run sh qualification/emulated/run-m0.sh
@@ -25,6 +43,7 @@ proc emulated(tmp: Path, arch: Str, jobs: Str) {
     hosted.linux_boot(tmp, arch, sha, reference)
     hosted.aura_boot(tmp, arch, sha, aura)
   }
+  chain(tmp, tree, jobs, sha)
 }
 
 proc counters() -> Result[Stats] {

@@ -8,6 +8,8 @@ type Named = {name: Str}
 type Kernel = {artifacts: List[Payload]}
 type Payload = {name: Str, url: Str, sha256: Str}
 type Source = {source_url: Str, source_sha256: Str}
+type Asset = {url: Str, sha256: Str, size: Int}
+type Runtime = {targets: Map[Asset]}
 
 ## Hash one local artifact with SHA-256.
 export proc digest(file: Path) -> Result[Str, Error] {
@@ -36,6 +38,15 @@ proc fetch(file: Path, url: Str, expected: Str) {
 export proc emulator_source(file: Path) -> Result[Unit, Error] {
   let source = locked("qemu-sptm")?.require(Source)?
   fetch(file, source.source_url, source.source_sha256)
+}
+
+## Both hosts run the same ARM64 guest from the pinned Stuff checkout.
+export proc guest_xsh(file: Path) -> Result[Unit, Error] {
+  let runtime = toml.decode(p".work/guest-runtime/fleet/xsh-runtime.toml".read_text()?)?.require(Runtime)?
+  let asset = runtime.targets.get("aarch64-linux-musl")?
+  fetch(file, asset.url, asset.sha256)
+  guard fs.stat(file)?.size == asset.size else { fail "wrong guest XSH size" }
+  file.chmod(0o755)
 }
 
 ## Extract only the locked boot or board comparison inputs.
