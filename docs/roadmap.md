@@ -67,10 +67,14 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   register. The opt-in [M0.2 chain](m0-2-chain.md) runs Stage 2 through
   U-Boot to Aurora and XSH. The immutable terminal root reaches the
   xinit scanner and answers a fixed serial request via its initramfs
-  observer. [Configured Stage 1](m0-2-chain.md#stage-1-storage-boundary)
-  reaches the missing ANS controller. Storage discovery, Stage 2 loading
-  from the ESP and interactive login remain open. Keep device additions
-  tied to an observed boot need.
+  observer. The separate [disk and login test](m0-2-chain.md#disk-backed-boot-and-interactive-serial-login)
+  boots the unmodified GPT image read-only over synthetic VirtIO on both
+  16 KiB kernels. A disposable account runs an interactive serial command
+  and logs out. Track prompt echo handling in XSH before retiring the
+  fixture guard. [Configured Stage 1](m0-2-chain.md#stage-1-storage-boundary)
+  reaches the missing ANS controller. Apple storage discovery and Stage 2
+  loading from the ESP remain open. Keep device additions tied to an
+  observed boot need.
 - The [standalone ARM64 terminal](m1-m2.md) passes under
   HVF and TCG. Both Aurora kernels also pass the terminal on 16 KiB
   pages under TCG. Keep [the page-size negative control](virtual-page-size.md) and

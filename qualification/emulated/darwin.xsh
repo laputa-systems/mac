@@ -2,6 +2,9 @@
 ## The post-iBoot entry used by this probe.
 export enum Entry { Direct, MissingVector, Booti(Str, Int) }
 
+## Only disk-backed sessions accept a per-boot login fixture.
+export enum Terminal { NoTerminal, LoopRoot, DiskRoot(Path, Str?) }
+
 ## Inputs stay local to this boot and are never taken from the baseline receipt directory.
 export type Machine = {qemu: Path, kc: Path, adt: Path, tc: Path, ramdisk: Path}
 
@@ -13,15 +16,37 @@ proc send_boot(fd: Int, cmdline: Str, size: Int) {
   guard unix.write_fd(fd, data)? == data.len() else { fail "short U-Boot command" }
 }
 
+type Exchange = {expect: Bytes, send: Bytes}
+
+pure login_steps(password: Str) -> List[Exchange] {
+  [
+    {expect: b"login: ", send: b"serial\r"},
+    {expect: b"Password: ", send: bytes.from_text(password + "\r")},
+    {expect: b"\x1b]133;B\x07", send: b"xsh /check.xsh\r"},
+    {expect: b"SERIAL USER 1000 ttySAC0", send: b""},
+    {expect: b"\x1b]133;B\x07", send: b"exit\r"},
+    {expect: b"SERIAL LOGOUT", send: b""},
+  ]
+}
+
 ## Require the requested UART response from a fresh process before teardown.
-export proc boot(machine: Machine, entry: Entry, log: Path, serial_status = false) -> Result[Unit, Error] {
+export proc boot(machine: Machine, entry: Entry, log: Path, terminal: Terminal = NoTerminal) -> Result[Unit, Error] {
   let diagnostics = fp"{log}.stderr"
   let socket = fp"{e"HOME"?}/.s/mac-chain-{process.current_pid()?}.sock"
   socket.parent().mkdir()
   guard !log.exists() and !socket.exists() else { fail "expected fresh console paths" }
   let {qemu, kc, adt, tc, ramdisk} = machine
+  let serial_status = terminal != NoTerminal
+  let disk = match terminal { DiskRoot(path, _) => path, else => null }
+  let password = match terminal { DiskRoot(_, value) => value, else => null }
   let uart = if serial_status { ",t8103-uart=on" } else { "" }
-  let board = f"darwin,t8103-dvfs=on{uart},bootkc={kc},dtree={adt},tc={tc},ramdisk={ramdisk},args=aura-console serial=0"
+  let transport = if disk != null { ",laputa-disk=on" } else { "" }
+  let drives = if disk != null {
+    let path = disk.display().replace(",", with: ",,")
+    ["-global", "virtio-mmio.force-legacy=false", "-drive", f"if=none,id=rootfs,format=raw,readonly=on,file={path}",
+      "-device", "virtio-blk-device,drive=rootfs"]
+  } else { [] }
+  let board = f"darwin,t8103-dvfs=on{uart}{transport},bootkc={kc},dtree={adt},tc={tc},ramdisk={ramdisk},args=aura-console serial=0"
   let serial = f"socket,id=uart,path={socket},server=on,wait=off,logfile={log}"
   let loader = match entry {
     Booti(_, _) => ["-device", "loader,addr=0x201000000,data=0x804200000,data-len=8"]
@@ -29,7 +54,7 @@ export proc boot(machine: Machine, entry: Entry, log: Path, serial_status = fals
   }
   let guest = spawn process.command_argv(
     qemu,
-    [qemu, "-machine", board, @loader, "-accel", "tcg", "-display", "none",
+    [qemu, "-machine", board, @loader, @drives, "-accel", "tcg", "-display", "none",
       "-chardev", serial, "-serial", "chardev:uart", "-serial", "null", "-serial", "null", "-serial", "null", "-serial", "null",
       "-d", "guest_errors", "-run-with", "exit-with-parent=on"],
     stderr: diagnostics,
@@ -45,6 +70,9 @@ export proc boot(machine: Machine, entry: Entry, log: Path, serial_status = fals
   defer unix.close_fd(fd)
   var sent = false
   var requested = false
+  let steps = if password != null { login_steps(password) } else { [] }
+  var step = 0
+  var offset = 0
   loop {
     let output = if log.exists() { log.read_bytes()? } else { b"" }
     if entry == MissingVector and output.find(b"SMP: boot CPU RVBAR check failed") != null {
@@ -59,6 +87,14 @@ export proc boot(machine: Machine, entry: Entry, log: Path, serial_status = fals
       if serial_status and sent and !requested and output.find(b"\nXINIT READY") != null {
         guard unix.write_fd(fd, b"status\n")? == 7 else { fail "short serial request" }
         requested = true
+        offset = output.len()
+      }
+      while requested and step < steps.len() {
+        let {expect, send} = steps[step]
+        guard let pos = output[offset..].find(expect) else { break }
+        offset += pos + expect.len()
+        if !send.is_empty() { unix.write_all_fd(fd, send) }
+        step += 1
       }
     }
     let faults = [b"Kernel panic", b"Exception: SYNC", b"Failed to prepare FDT", b"Bad Linux ARM64 Image",
@@ -76,5 +112,9 @@ export proc boot(machine: Machine, entry: Entry, log: Path, serial_status = fals
     }
   }
   guard !serial_status or requested else { fail "missing serial status request" }
+  guard step == steps.len() else { fail "incomplete interactive login" }
+  if password != null {
+    guard log.read_bytes()?.find(bytes.from_text(password)) == null else { fail "fixture password was echoed" }
+  }
   guard !("T8103 DVFS invalid request" in diagnostics.read_text()?) else { fail "unexpected cluster command" }
 }

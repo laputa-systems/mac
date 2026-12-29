@@ -55,7 +55,7 @@ and `booti 807a08000 80ba08000:<size> ${fdtcontroladdr}` over UART.
 U-Boot moves Image to 0x807c00000 and passes the Aura-edited control
 tree. Fresh boots must accept 16384 and reject 4096 with the same
 measured AT_PAGESZ. This exercises serial input and output. Boot ROM,
-iBoot, storage discovery, Stage 1 payload loading, EFI and Apple boot
+iBoot, Apple storage discovery, Stage 1 payload loading, EFI and Apple boot
 policy are outside the test.
 
 ## Stage 1 storage boundary
@@ -153,15 +153,6 @@ event 66141 (IRQ type 1, source 605). Echo alone cannot satisfy the
 structured report. This request goes to the observer in the initramfs.
 It does not test an interactive login, persistent state or desktop.
 
-The terminal generation has `getty` and `xshi`, but its inittab starts
-the scanner and proof launcher without a serial login service.
-The login applet is in `/usr/lib/xsh/core/login`, outside the usual
-executable search path. A separate canonical login fixture needs to
-connect the controlling terminal to the service, provision an unprivileged
-test account and give it exclusive UART input. Verify authentication,
-an interactive command under the expected UID and logout before counting
-that gate. Keep the observer test on its own boot.
-
 U-Boot polls the serial registers. On stock Darwin, UART0 has no
 interrupt connection and the Linux request times out even after the
 scanner starts. Only the terminal run enables `t8103-uart=on`.
@@ -176,3 +167,69 @@ The eighth sets it. Enabling interrupts exposes the pending level.
 Reading EVENT masks the source. Unmasking before clearing the status
 must report it again. Acknowledging UART0 then unmasking must leave
 EVENT empty. Reading all eight bytes checks FIFO ordering.
+
+## Disk-backed boot and interactive serial login
+
+The optional disk test presents the original 505 MiB GPT image to Linux
+through one VirtIO MMIO transport. The host still supplies Image and the
+initramfs to U-Boot. No filesystem image travels inside this initramfs.
+The synthetic transport occupies 0x400000000 and uses level interrupt 606
+on AIC v1. It exercises the Linux block driver and partition scan. It
+cannot make an ESP visible to Aura or qualify Apple's ANS controller.
+
+Apply the additional patch after the DVFS and UART patches, before
+building QEMU as above. On macOS add `--disable-pvg` to configure.
+Use the current Linux ADT generator even with a saved M0.1 directory.
+An older ADT selected AIC v2. Keep the original control files separate.
+
+```sh
+git -C "$QEMU_TREE" apply "$PWD/qualification/emulated/patches/virtio-disk.patch"
+```
+
+After rebuilding, set `seed` to the trusted ARM64 seed directory and
+`build` to the [full Aurora output](kernel-fidelity.md). Use the same
+payload and bootloader inputs as above. Run one guest at a time in
+fresh directories with the same terminal image on both boots. Concurrent
+TCG boots on a loaded development host missed the 60-second xinit
+scanner deadline after mounting the partition. Record such timeouts as
+failures even when an isolated run passes.
+
+```sh
+mkdir -p "$TMPDIR/control/m01"
+cp "$TMPDIR/m0/ramdisk.bin" "$TMPDIR/m0/tc.bin" "$TMPDIR/control/"
+cp "$TMPDIR/m0/m01/bootkc-trampoline.macho" "$TMPDIR/control/m01/"
+python3 qualification/emulated/tools/make_adt.py "$TMPDIR/control/m01/linux.adt" --profile linux
+xsh qualification/emulated/test-dvfs.xsh -- "$TMPDIR/control/m01" --disk
+disk="$TMPDIR/terminal/current/disk.img"
+xsh qualification/emulated/run-chain.xsh -- "$TMPDIR/disk-donor" "$QEMU_SPTM" \
+  "$TMPDIR/m2-bsp/aura/stage2/aura.bin" "$TMPDIR/m2-bsp/u-boot/u-boot.bin" \
+  "$payload" "$seed/xsh" --terminal-disk "$disk" --serial-login
+xsh qualification/emulated/run-chain.xsh -- "$TMPDIR/disk-source" "$QEMU_SPTM" \
+  "$TMPDIR/m2-bsp/aura/stage2/aura.bin" "$TMPDIR/m2-bsp/u-boot/u-boot.bin" \
+  "$payload" "$seed/xsh" --terminal-disk "$disk" --serial-login --build-dir "$build"
+```
+
+The runner checks the disk digest before and after QEMU. The guest
+requires 16 KiB pages, mandatory module signatures, a live
+`virtio_mmio` driver, a read-only disk, the expected first partition,
+read-only ext4 without replay, the pinned receipt and the same init and
+scanner checks as the loop boot. A disk run requires interrupts on AIC
+event 66142 and rejects a live loop driver. The source build must match
+the locked config and complete module order. Only the boot and signature
+check modules are extracted on this path, since unrelated netfilter
+filenames differ only in case.
+
+Omit `--serial-login` for the observer alone. With it, the observer
+finishes the UART status check and gives the line to the generation's
+`getty`, `login` and `xshi`. A separate initramfs directory bind-mounts
+the generation's read-only `/usr` and supplies a disposable home and
+account database. Each run generates a new password. The test requires
+the shell to execute a command under UID and GID 1000 on `ttySAC0`,
+return to the prompt and log out successfully. An echoed password
+fails the run. Treat the staging directory and UART log as private.
+
+The fixture disables echo before launching getty and restores the
+terminal after logout. Remove that precaution only after the shipped
+XSH disables echo before showing the password prompt and passes this
+test without it. No account or service is installed in the generation.
+The shipped inittab still launches no serial login service.

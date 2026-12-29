@@ -53,9 +53,10 @@ proc uart(q: ProcessHandle, socket: Path, enabled: Bool) {
   check(q, "readl 0x235200010", "6")
 }
 
-proc exercise(m: Path, enabled: Bool) {
+proc exercise(m: Path, enabled: Bool, disk: Bool) {
   let binary = e"QEMU_SPTM"?
-  let machine = if enabled { "darwin,t8103-dvfs=on,t8103-uart=on" } else { "darwin" }
+  let storage = if disk and enabled { ",laputa-disk=on" } else { "" }
+  let machine = if enabled { f"darwin,t8103-dvfs=on,t8103-uart=on{storage}" } else { "darwin" }
   let socket = fp"{e"HOME"?}/.s/mac-uart-{process.current_pid()?}-{enabled}.sock"
   socket.parent().mkdir()
   guard !socket.exists() else { fail "expected a fresh UART socket" }
@@ -66,6 +67,10 @@ proc exercise(m: Path, enabled: Bool) {
     "-serial", "null", "-serial", "null", "-serial", "null", "-serial", "null"]
   let q = process.spawn_duplex(process.command_argv(binary, argv), 15s)?
   defer { q.cancel(signal: "TERM", kill_after: 2s) }
+  if disk {
+    check(q, "readl 0x400000000", if enabled { "74726976" } else { "0" })
+    check(q, "readl 0x400000008", "0")
+  }
   for cluster in ["210e", "211e"] {
     check(q, f"readq 0x{cluster}20020", if enabled { "1001" } else { "0" })
     check(q, f"readl 0x{cluster}20050", if enabled { "11" } else { "0" })
@@ -113,8 +118,8 @@ proc exercise(m: Path, enabled: Bool) {
   check(q, "readq 0x211e20020", "1007")
 }
 
-cli main(control: Path) {
-  exercise(control, false)
-  exercise(control, true)
+cli main(control: Path, disk = false) {
+  exercise(control, false, disk)
+  exercise(control, true, disk)
   print "T8103 DVFS and UART register checks passed"
 }

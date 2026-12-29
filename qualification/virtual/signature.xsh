@@ -27,6 +27,23 @@ export proc payload_root(payload: Path) -> Result[Str, Error] {
   base
 }
 
+## Stage a local kernel only against the locked configuration and module inventory.
+export proc stage_source(out: Path, kernel: Path, reference: Path, selected: List[Path] = []) {
+  let modules = p"lib/modules/7.4.0-aurora26"
+  let order = modules / "modules.order"
+  guard (reference / "config").read_bytes()? == (out / "config").read_bytes()? else { fail "config mismatch" }
+  if selected.is_empty() {
+    archive.extract(out / "modules.tar", kernel, .Tar)
+  } else {
+    # Unrelated netfilter modules have names that collide on case-insensitive hosts.
+    let required = [modules / name for name in drivers]
+    archive.extract(out / "modules.tar", kernel, .Tar, members: [order, @required, @selected])
+  }
+  guard (reference / order).read_bytes()? == (kernel / order).read_bytes()? else { fail "module inventory mismatch" }
+  (out / "Image").copy(to: kernel / "Image")
+  (out / "module-signing-cert.der").copy(to: kernel / "module-signing-cert.der")
+}
+
 ## Verify a Linux detached CMS signature using only the provided public signer.
 export proc verify(data: Bytes, cert: Path, dir: Path) -> Result[Unit, Error] {
   let marker = b"~Module signature appended~\n"
