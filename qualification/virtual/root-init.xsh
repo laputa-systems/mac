@@ -82,6 +82,13 @@ proc login() {
   linux.chroot(p"/session")
   p"/home/serial".mkdir()
   fs.chown(p"/home/serial", user.lookup("serial")?, false)
+  getty(1)
+  console.write("SERIAL REJECTED\n")
+  getty(0)
+  console.write("SERIAL LOGOUT\n")
+}
+
+proc getty(expected: Int) {
   # This generation prints the password prompt before disabling terminal echo.
   let fd = unix.open_fd(p"/dev/ttySAC0", true)?
   defer unix.close_fd(fd)
@@ -101,8 +108,7 @@ proc login() {
   loop {
     for event in unix.reap_child_events()? {
       continue unless event.pid == child.pid
-      guard event.status.ok else { fail "getty or login failed" }
-      console.write("SERIAL LOGOUT\n")
+      guard event.status.exited_with(expected) else { fail "unexpected login result" }
       return
     }
     time.sleep(50ms)
