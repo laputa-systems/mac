@@ -119,6 +119,13 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   canonical adoption of native Manganese/Vanadium, Play, View and img.
   Keep BSP and hardware work independent of browser readiness. Do not
   expand AGX, DCP or SMC emulation without a separate decision.
+- [Shared VM checkpoints](vm-checkpoints.md) scope an opt-in restore for
+  the eligible terminal, XTTY, kiosk and Workstation runs. Buildlib owns
+  the content-addressed store and identity; each test gets an isolated
+  writable overlay. Kiosk and Workstation wait on proof that QEMU can
+  save and restore virgl state. Fresh-boot, installer and boot-chain
+  tests stay cold. No checkpoint has been measured here; physical
+  hardware and Apple GPU gates remain open.
 - [Kernel fidelity](kernel-fidelity.md) requires the distribution's
   Rust configuration, toolchain, board DTBs and complete signed module
   inventory. Repacking identical signed files is deterministic. Fresh
@@ -133,6 +140,11 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   compilers before retiring the patch. The [ARM64 runtime](../bsp/mesa/README.md)
   opens a GBM-backed GLES context with a test shim. Wayland packaging
   and rendered AGX pixels remain open.
+- [The reims-vgpu protocol review](reims-vgpu-review.md) read the public
+  design at `80f07abc2815…` (2026-12-30). It is a macOS-guest virtual
+  GPU, not an AGX model, so it changes no part of the Mesa DRM shim,
+  virtio graphics or physical qualification strategy. Its measured
+  first-boot shader cache informs cold-boot and checkpoint timing.
 - Use the [J313 rehearsal](j313.md) before physical work. Keep the
   [installer](m1-m2.md) fixture-only. Verified terminal and
   kiosk images now exercise activation and fallback. The
