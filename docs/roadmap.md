@@ -140,6 +140,11 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   compilers before retiring the patch. The [ARM64 runtime](../bsp/mesa/README.md)
   opens a GBM-backed GLES context with a test shim. Wayland packaging
   and rendered AGX pixels remain open.
+- [The reims-vgpu protocol review](reims-vgpu-review.md) read the public
+  design at `80f07abc2815…` (2026-12-30). It is a macOS-guest virtual
+  GPU, not an AGX model, so it changes no part of the Mesa DRM shim,
+  virtio graphics or physical qualification strategy. Its measured
+  first-boot shader cache informs cold-boot and checkpoint timing.
 - Use the [J313 rehearsal](j313.md) before physical work. Keep the
   [installer](m1-m2.md) fixture-only. Verified terminal and
   kiosk images now exercise activation and fallback. The
