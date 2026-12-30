@@ -5,7 +5,13 @@ use qualification.hardware.j313
 use system.image
 use system.installed_state
 type Artifacts = {image: Str, initrd: Str, uboot: Str, dtb: Str, disk: Str, boot_json: Str, runtime_tar: Str}
-type Gap = {id: Str, status: Str}
+enum GapStatus: Str {
+  Unintegrated = "experimental-candidate-not-integrated",
+  Variable = "varies-per-build",
+  Standalone = "standalone-runtime-only",
+  Chroot = "diagnostic-chroot",
+}
+type Gap = {id: Str, status: GapStatus}
 type Manifest = {format: Str, generation_id: Str, receipt_sha256: Str, boot_json_sha256: Str,
   artifacts: Artifacts, firmware: handoff.Binding, gaps: List[Gap]}
 type Current = {id: Str}
@@ -192,10 +198,10 @@ cli main(bundle: Path, seed: Path, laputa: Path, output: Path, firmware_source =
         dtb: hash.digest_file(stage / "t8103-j313.dtb", "sha256")?.hex(),
         disk: hash.digest_file(stage / "disk.img", "sha256")?.hex(), boot_json: boot_sha256,
         runtime_tar: hash.digest_file(stage / "runtime.tar", "sha256")?.hex()},
-      firmware, gaps: [{id: "ssh-server", status: "experimental-candidate-not-integrated"},
-        {id: "state-image-timestamps", status: "varies-per-build"},
-        {id: "canonical-mesa-recipe", status: "standalone-runtime-only"},
-        {id: "pivot-root", status: "diagnostic-chroot"}]}
+      firmware, gaps: [{id: "ssh-server", status: .Unintegrated},
+        {id: "state-image-timestamps", status: .Variable},
+        {id: "canonical-mesa-recipe", status: .Standalone},
+        {id: "pivot-root", status: .Chroot}]}
     (stage / "diag-manifest.json").write(json.encode(manifest)? + "\n")
     stage.rename(to: output, overwrite: false)
     print f"diagnostic receipt={receipt_sha256} boot={boot_sha256} initrd={boot.initrd} disk={manifest.artifacts.disk}"
