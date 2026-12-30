@@ -157,13 +157,15 @@ package builds or per-object runtime evidence before accepting any
 partial range in the desktop.
 
 Rebuilt against the Crabc `release-82def1ec` sysroot (static PIE
-startup and pthread page-size fixes), the same probe now fails
+startup and pthread page-size fixes), the same probe fails
 earlier on both 16 KiB kernels: `getauxval(AT_PAGESZ)` is 16384 but
 `sysconf(_SC_PAGESIZE)` returns the hardcoded x86-64 4096. That is a
-Crabc defect, not a probe error; the fix reads the
-startup-published page size. Until its release supersedes
-`82def1ec`, do not credit this probe on 16 KiB kernels. The negative
-control above still stands. An XTTY binary built with Forge from
-the same release sysroot (`6c9ec492…`, RELRO ends at `0x5a0000`)
-passes startup on all three kernels; its closure check now admits
-the release mimalloc allocator object.
+Crabc defect, not a probe error. Crabc #163 fixes it by publishing
+the startup page size from a dedicated owner; with
+`release-9e3b3d6c` the probe passes on all three kernels again,
+including the RELRO read-only check, pthread create/join and the
+auxv/sysconf cross-check. The negative control above still stands.
+An XTTY binary built with Forge from the `82def1ec` sysroot
+(`6c9ec492…`, RELRO ends at `0x5a0000`) also passes startup on all
+three kernels; its closure check admits the release mimalloc
+allocator object when linked live.
