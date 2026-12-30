@@ -139,7 +139,8 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   [integrated diagnostic candidate](m1-m2.md#assemble-the-integrated-diagnostic-candidate)
   joins the diagnostic initrd, `boot.json`, firmware binding, ESP disk
   and XFS state into one exercised artifact set; an SSH server source,
-  the canonical Mesa recipe and XSH `pivot_root` remain declared gaps.
+  the canonical Mesa recipe and the transition from diagnostic chroot
+  to an installed root remain open.
   APFS free-space discovery,
   disposable guest installation, recovery and native boot policy remain
   open. Retain all input, audio safety and physical testing gates above.
