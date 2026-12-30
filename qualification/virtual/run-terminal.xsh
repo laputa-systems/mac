@@ -32,10 +32,11 @@ proc prepare(dir: Path, modules: Path, seed: Path) -> Result[Path] {
   initrd
 }
 
-cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false, workstation = "", xtty = "") {
+cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false, workstation = "", xtty = "", waive_xtty_glyphs = false) {
   let desktop = !workstation.is_empty()
   let candidate = !xtty.is_empty()
   guard !candidate or (!desktop and !kiosk) else { fail "select only one desktop profile" }
+  guard !waive_xtty_glyphs or candidate else { fail "only the XTTY profile accepts the missing-glyph waiver" }
   guard !desktop or (!kiosk and payload.is_empty() and seed.is_empty() and build_dir.is_empty()) else {
     fail "Workstation requires its own Laputa kernel and profile"
   }
@@ -88,17 +89,20 @@ cli main(root: Path, payload = "", seed = "", build_dir = "", kiosk = false, wor
     let windows = hash.digest_file(qemu.capture_path(outputs, "desktop-windows"), "sha256")?.hex()
     print f"{windows}  screenshot-desktop-windows.ppm"
   } else if payload == "" {
-    qemu.run_test(vm.qemu_config(target)?, profile, outputs)
+    qemu.run_test(vm.qemu_config(target)?, profile, outputs, allow_missing_glyphs: waive_xtty_glyphs)
   } else {
     tempdir dir {
       let {image, modules} = aurora.bundle(dir, fp"{payload}", build_dir)?
       let initrd = prepare(dir, modules, fp"{seed}")?
       let board = {...target, machine_args: ["-initrd", initrd.display()]}
-      qemu.run_test(vm.qemu_config(board)?, profile, {...outputs, kernel: image})
+      qemu.run_test(vm.qemu_config(board)?, profile, {...outputs, kernel: image}, allow_missing_glyphs: waive_xtty_glyphs)
       guard "AURORA_TERMINAL AT_PAGESZ=16384 sig_enforce=Y" in outputs.console_log.read_lines()? else {
         fail "missing 16 KiB initrd report"
       }
     }
+  }
+  if waive_xtty_glyphs {
+    print "WAIVED LAP-230 XTTY missing-glyph rows"
   }
   if candidate {
     let expected = if payload == "" { 4096 } else { 16384 }
