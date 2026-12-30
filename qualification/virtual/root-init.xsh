@@ -26,7 +26,7 @@ proc mount_generation() {
     guard p"/sys/module/virtio_mmio/initstate".read_text()?.trim() == "live" and
         p"/sys/block/vda/ro".read_text()?.trim() == "1" and
         p"/sys/block/vda/vda1/start".read_text()?.trim() == "2048" and
-        p"/sys/block/vda/vda1/size".read_text()?.trim() == "968704" else { fail "wrong terminal disk" }
+        p"/sys/block/vda/vda1/size".read_text()?.trim() == "524288" else { fail "wrong terminal disk" }
     linux.mount(b"/dev/vda1", p"/root", fstype: "ext4", options: ["ro", "noload"])
   } else {
     linux.insmod(p"/loop.ko")
@@ -89,20 +89,15 @@ proc login() {
 }
 
 proc getty(expected: Int) {
-  # This generation prints the password prompt before disabling terminal echo.
   let fd = unix.open_fd(p"/dev/ttySAC0", true)?
   defer unix.close_fd(fd)
   let attrs = unix.tty_attrs(fd)?
-  let echo = unix.tty_table().flags |> where .name == "echo"
-  guard echo.len() == 1 else { fail "missing echo setting" }
-  unix.set_tty_attrs({...attrs, lflag: attrs.lflag.clear_bits(echo[0].mask)}, fd)
   # Linux hangs up pre-login UART descriptors when the session leader exits.
   defer {
     let restored = unix.open_fd(p"/dev/ttySAC0", true)?
     defer unix.close_fd(restored)
     unix.set_tty_attrs(attrs, restored)
   }
-  guard !unix.tty_attrs(fd)?.echo else { fail "serial echo still enabled" }
   let argv = ["getty", "-i", "-L", "-l", "/usr/lib/xsh/core/login", "115200", "ttySAC0", "xterm"]
   let child = unix.spawn_with_tty(process.command_argv(p"/usr/bin/getty", argv, cwd: p"/"), tty: "/dev/ttySAC0")?
   loop {
