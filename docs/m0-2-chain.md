@@ -128,6 +128,29 @@ macsmc_hwmon, appledrm, aurora and drm_aurora, their dependency links
 and driver registration. The stock 19-module test remains separate.
 There is no SMC sensor, bound GPU, command submission or graphics output.
 
+## Acquire the pinned serial generation
+
+Use a fresh directory under `$TMPDIR`. The ARM64 candidate from Laputa
+commit `b58dd86f4c5d41a0b378c209e8c39172a29bbed9` supplies the disk for
+both tests below. Verify the archive before extraction and check the
+plan, receipt, kernel and disk before booting.
+
+```sh
+(
+  set -eu
+  tag=gen-qemu-serial-d197917d1de155bfda202873b061f808d30e7c40beb164eb53bbba2d9e88d95f
+  sha=14b9184d8a8bf894b6c903506f40eb362d737321c23dbf405673d56961e3f46f
+  mkdir -p "$TMPDIR/qemu-serial"
+  cd "$TMPDIR/qemu-serial"
+  gh release download "$tag" -R laputa-systems/laputa -p qemu-serial.tar.xz
+  printf '%s  qemu-serial.tar.xz\n' "$sha" | sha256sum -c -
+  mkdir current
+  tar -xJf qemu-serial.tar.xz -C current
+  cd current
+  sha256sum -c SHA256SUMS
+)
+```
+
 ## Two-way serial check of an immutable root
 
 Use the exact qemu-serial generation disk (see below) with the first
@@ -240,13 +263,16 @@ qualification generation is Laputa's minimal `qemu-serial` profile
 (baselayout accounts and init, the release-backed XSH seed package
 with getty/login core, xinit as PID 1), built with
 `laputa.xsh -- build qemu-serial` on an arm64 host. Its disk
-(SHA-256 `2eaed74a4075683d801b3e52affc262d0f3dccd4668aae813a3b1995126fa2f2`)
+(SHA-256 `9e042a4392af8a5588e7d13da274fbb45f85e8072ecf0673cc8ec16ea129662f`)
 and generation receipt
-(SHA-256 `c7fff7385f23005e89da8174723d070fb3bb285edcc01f3ade76f90c920c559b`)
+(SHA-256 `7b5fa065540ea73750a1c3490e8ef9616891df914a359e46b266ef643af9bc47`)
 are pinned in `run-chain.xsh`; the generation `/usr/bin/xsh` is
 byte-identical to the release-a8516f74b binary qualified in
 [virtual-page-size.md](virtual-page-size.md). No service beyond
-baselayout's accounts and the xinit scan is installed in the generation.
+baselayout's accounts and the xinit scan is required for serial login.
+Laputa's separate reboot test uses the same disk with a private state
+image and the `LAPUTA_SERIAL_PROOF_FLAG=1` kernel argument. Leave that
+flag unset for the read-only Aurora login and loop checks.
 
 ### Admit desktop and UART sessions
 

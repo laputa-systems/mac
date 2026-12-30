@@ -72,11 +72,13 @@ test source_disk_checks_the_full_inventory_before_using_selected_modules [error,
 }
 
 test disk_discovery_checks_both_records_and_ordered_loads [error] {
-  let listing = "Device 0: QEMU VirtIO Block Device\r\n    4974   generation.json\r\n 430431   root.json\r\n"
+  let listing = "Device 0: QEMU VirtIO Block Device\r\n    1413   generation.json\r\n 219902   root.json\r\n"
+  let previous = "4974 generation.json\r\n430431 root.json\r\n"
   let kernel = "1234 bytes read in 2 ms\r\n"
   let initrd = "3456 bytes read in 3 ms\r\n"
   darwin.verify_discovery(listing, 0, 3456)
   darwin.verify_discovery(listing + kernel + initrd, 1234, 3456)
+  assert darwin.verify_discovery(previous + kernel + initrd, 1234, 3456) is Err(_)
   for wrong in [kernel + initrd, listing, listing + kernel, listing + initrd + kernel, listing + kernel + initrd + initrd] {
     assert darwin.verify_discovery(wrong, 1234, 3456) is Err(_)
   }
