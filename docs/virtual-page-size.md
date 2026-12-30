@@ -117,6 +117,17 @@ The earlier local control
 `778726bdd9afc770fa8765a6a99bc08a014c3c3f0ac659909eb5ccfdb92da33b`
 passed all three. Require a fresh release test before adoption.
 
+The XSH release `a8516f74b31f8fff0d319269da0f8411634a0184`, built
+with the Crabc `release-9e3b3d6c` pin from `dev/crabc.lock`,
+publishes an aarch64 binary with SHA-256
+`87a9094a91af7842b44778b131f642a8ca62c9fafe68d96fe4740231b82eee50`.
+Its GNU_RELRO ends at `0x1810000`, exactly on a 16 KiB boundary.
+It prints `xsh 0.0.1 (a8516f74b31f8fff0d319269da0f8411634a0184)` and
+passes startup on all three kernels. Cutting the release first
+needed [XSH #1837](https://github.com/laputa-systems/xsh/pull/1837):
+the Linux packaging jobs failed on an `Ioctl` type error and the
+Darwin job on `fcntl(F_NOCACHE)` returning EBADF for pipes.
+
 ### Runtime checks with the terminal sysroot
 
 Use the verified terminal extraction from the geometry check, with

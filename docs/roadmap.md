@@ -107,8 +107,11 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   `9e3b3d6c` sysroots, aarch64 startup-validated 3/3) and Laputa's
   recipe pin follows in
   [#329](https://github.com/laputa-systems/laputa/pull/329). The XSH
-  release artifact on `9e3b3d6c` still needs its three-kernel mac
-  qualification once CI cuts it. Arabic pixel failure is waived by the owner;
+  release `a8516f74b` on `9e3b3d6c` is cut and
+  [startup-qualified 3/3](virtual-page-size.md#compare-arm64-executable-startup)
+  with 16 KiB-aligned RELRO (digest `87a9094a…`); cutting it first
+  needed the release-build fixes in
+  [#1837](https://github.com/laputa-systems/xsh/pull/1837). Arabic pixel failure is waived by the owner;
   font distribution stays a Laputa follow-up. Verify runtime RELRO
   independently of load alignment (16 KiB common page size). Qualify
   the same immutable generation on 4 KiB and on distributed and
