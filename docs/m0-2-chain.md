@@ -128,6 +128,29 @@ macsmc_hwmon, appledrm, aurora and drm_aurora, their dependency links
 and driver registration. The stock 19-module test remains separate.
 There is no SMC sensor, bound GPU, command submission or graphics output.
 
+## Acquire the pinned serial generation
+
+Use a fresh directory under `$TMPDIR`. The ARM64 candidate from Laputa
+commit `b58dd86f4c5d41a0b378c209e8c39172a29bbed9` supplies the disk for
+both tests below. Verify the archive before extraction and check the
+plan, receipt, kernel and disk before booting.
+
+```sh
+(
+  set -eu
+  tag=gen-qemu-serial-d197917d1de155bfda202873b061f808d30e7c40beb164eb53bbba2d9e88d95f
+  sha=14b9184d8a8bf894b6c903506f40eb362d737321c23dbf405673d56961e3f46f
+  mkdir -p "$TMPDIR/qemu-serial"
+  cd "$TMPDIR/qemu-serial"
+  gh release download "$tag" -R laputa-systems/laputa -p qemu-serial.tar.xz
+  printf '%s  qemu-serial.tar.xz\n' "$sha" | sha256sum -c -
+  mkdir current
+  tar -xJf qemu-serial.tar.xz -C current
+  cd current
+  sha256sum -c SHA256SUMS
+)
+```
+
 ## Two-way serial check of an immutable root
 
 Use the exact qemu-serial generation disk (see below) with the first
