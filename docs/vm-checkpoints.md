@@ -10,7 +10,10 @@ changes behaviour by default; adopting the opt-in is tracked in
 Upstream Tabphone reports a 1.91 s checkpoint restore against an 86.72 s cold
 boot (45.4x) on an M4 Max. That number is upstream-reported and not reproduced
 here. No speedup is claimed for `mac` until it is measured on the hosts and
-workloads below.
+workloads below. Buildlib's design is in
+[laputa-systems/buildlib#204](https://github.com/laputa-systems/buildlib/pull/204)
+(`docs/vm-checkpoints.md`, docs only; no module exists yet). The planned names
+below are from that PR at `9c6559e` and may change before implementation.
 
 ## Eligible runs
 
@@ -105,11 +108,19 @@ architecture, accelerator and emulator build.
    opt `run_test` into it. Restoring a guest must return the same supervised
    handle kind so `vm.watch`, `vm.wait_exit`, `vm.stop`, QMP input and
    screenshot calls apply unchanged.
-2. **A barrier contract.** Buildlib must define how the host stops the guest at
-   the ready marker, saves the image and resumes it, and must guarantee that no
-   host input or test action happens before the barrier. `mac`'s proof programs
-   wait for input after printing the marker, so the resumed guest must continue
-   that program at the same instruction.
+2. **A barrier and freshness contract.** Buildlib must define how the host
+   stops the guest at the ready marker, saves the image and resumes it, and
+   must guarantee that no host input or test action happens before the
+   barrier. `mac`'s proof programs wait for input after printing the marker, so
+   the resumed guest must continue that program at the same instruction. The
+   restoring host also must deliver a fresh seed, clock and nonce, and the
+   proof must consume them before its normal input wait. Buildlib's planned
+   handshake sends one console line, `RESUME <64-hex seed> <unix seconds>
+   <nonce>`, after `cont`, and requires `RESUMED <nonce>` before the proof
+   waits for test input. A proof that reads the console for typed input right
+   after the marker would otherwise take the `RESUME` line as input. This is a
+   one-line protocol change in Laputa's terminal, XTTY and Workstation proofs;
+   a proof without it stays cold.
 3. **Identity and fail-closed refusal.** Pass and return the canonical key and
    its digest. Restoring with a missing, mismatched or unknown field must fail
    before the guest runs and name the field. A mismatched kernel, generation,
@@ -122,9 +133,11 @@ architecture, accelerator and emulator build.
 5. **Pre-barrier evidence.** Several checks read serial lines emitted before
    the ready marker: `LAPUTA_XTTY AT_PAGESZ=...` from the XTTY proof program and
    `AURORA_TERMINAL AT_PAGESZ=16384 sig_enforce=Y` from `terminal-init.xsh`.
-   A restored run must still make these available, either by carrying the
-   pre-barrier console output in its log or by recording it in the checkpoint
-   manifest. Marker counting in `vm.watch` must not duplicate or drop them.
+   A restored run must still make these available. Buildlib plans a
+   `prebarrier.log` copied into the run directory beside the manifest digest,
+   not appended to the fresh console log, so marker counting in `vm.watch`
+   sees only the fresh log and does not duplicate or drop markers. `mac` reads
+   the page-size lines from `prebarrier.log` or the manifest.
 6. **Fresh guest identity.** Buildlib's design must state what resets on restore
    (machine id, hostname, entropy, clock, network seed) and what the host passes
    per test. The Workstation check tolerates a varying clock, but no restored
@@ -146,6 +159,24 @@ architecture, accelerator and emulator build.
     ready marker. The interface should make it unambiguous when a restore is
     complete so the same boundary applies to cold and restored runs.
 
+Buildlib's planned surface matches these needs. The new opt-in module
+`vm_checkpoint.xsh` adds `checkpoint_key`, `checkpoint_acquire`,
+`checkpoint_capture`, `checkpoint_restore`, `checkpoint_publish`,
+`checkpoint_evict`, `checkpoint_prune` and `checkpoint_release`. Its
+`CheckpointInputs` carries the fields `mac` can supply: `schema`, buildlib
+module digests, `qemu_sha256`, `qemu_version`, `machine`, `accelerator`,
+`cpu`, `smp`, `memory_mib`, `page_size_bytes`, generation (`generation_sha256`,
+profile and target), `kernel_sha256`, `initrd_sha256`, `cmdline`, normalized
+`argv`, `disks` with base digests and formats, `barrier`, `freshness` protocol
+version and host CPU, kernel and page size. `checkpoint_restore` returns a
+`Restored` whose `guest` is the same `vm.Guest` that `vm.start` returns, so
+`vm.watch`, `vm.wait_exit`, `vm.stop` and QMP calls apply unchanged, and its
+`resume_ms` measures spawn to the guest's `RESUMED` line. That is comparable
+to `mac`'s cold spawn-to-ready-marker measurement. The store is configured
+only through `BUILDLIB_VM_CHECKPOINT_STORE`; when unset, lookup and capture do
+nothing and every run boots fresh. Retention uses `BUILDLIB_VM_CHECKPOINT_KEEP`
+(proposed 4) with per-key leases. `mac` leaves both unset by default.
+
 ## Risks and measurements
 
 - **Virgl state.** QEMU's virtio-gpu migration stream carries 2D resources and
@@ -163,6 +194,18 @@ architecture, accelerator and emulator build.
   Threadripper and m1-max with each profile's own workload. Report elapsed
   seconds, profile, generation, kernel and host, and keep the existing 180 s
   proof deadline and admission lock until evidence supports a change.
+- **Buildlib's probe results.** Buildlib reported from one M5 Max with macOS
+  27.3.1 and QEMU 11.2.0 a trivial 512 MiB, one-vCPU Alpine guest: TCG cold
+  boot to `BARRIER_READY` 1558.6 ms against 351.3 ms from spawn to the first
+  guest output after restore (4.4x). HVF showed no gain on that guest, 276.5 ms
+  against 274.6 ms. The snapshot was 64.9 MiB for 512 MiB of guest RAM and took
+  542.2 ms to create, using QMP `stop` and `migrate` to a file; restore used
+  `-incoming defer`, `migrate-incoming` and `cont`. Disk writes were not in the
+  migration stream. Two restores produced identical `/dev/urandom` bytes and a
+  clock frozen at the snapshot moment, which is why the freshness handshake is
+  mandatory. That probe had no GPU, no firmware and no desktop session. These
+  numbers are Buildlib-reported, not reproduced for `mac`'s profiles, and they
+  do not establish the desktop gain.
 - **Parity.** A restored run must pass the same profile checks as a cold run on
   the same generation and kernel: terminal text and screenshot checks; kiosk
   keyboard removal and return, recovery and Play checks; Workstation window
@@ -182,18 +225,24 @@ architecture, accelerator and emulator build.
 3. Prototype Workstation for virgl restore. Kiosk waits for a pre-check barrier
    in Laputa's proof as well as that result. If virgl cannot be restored, keep
    both cold and record the refusal in this document.
-4. Once Laputa's `run_test` can consume the restored guest, add the explicit
-   checkpoint option to `qualification/virtual/run-terminal.xsh`, default off.
-   Receipts label the backend. Update [m1-m2.md](m1-m2.md) and
-   [roadmap.md](roadmap.md) with the measured cold and restored times.
+4. Add the one-line freshness handshake to Laputa's terminal, XTTY and
+   Workstation proofs and have Laputa's `run_test` consume the restored guest
+   through an explicit opt-in. Then add the explicit checkpoint option to
+   `qualification/virtual/run-terminal.xsh`, default off. Receipts label the
+   backend. Each eligible proof keeps a required cold-boot arm in CI; the
+   restored arm is added evidence, not a replacement gate. Update
+   [m1-m2.md](m1-m2.md) and [roadmap.md](roadmap.md) with the measured cold and
+   restored times.
 
 Acceptance for the opt-in:
 
 - Restored terminal and XTTY runs pass the same checks as cold runs and report
   the same generations on both hosts. Restored Workstation runs pass the
-  post-barrier checks if virgl restore is proven.
+  post-barrier checks if virgl restore is proven. Each proof consumes the
+  `RESUME` line and replies `RESUMED` before waiting for test input.
 - A wrong kernel, generation, page size or emulator binary, a missing
-  checkpoint and a tampered checkpoint each refuse before the guest runs.
+  checkpoint, a tampered checkpoint and a missing or mismatched `RESUMED` each
+  refuse before the guest runs test actions.
 - Two concurrent restores from one checkpoint pass independently; the
   immutable checkpoint and base disk digests are unchanged; stopping the
   supervisor leaves no QEMU process and no partial publication.
