@@ -119,6 +119,13 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   canonical adoption of native Manganese/Vanadium, Play, View and img.
   Keep BSP and hardware work independent of browser readiness. Do not
   expand AGX, DCP or SMC emulation without a separate decision.
+- [Shared VM checkpoints](vm-checkpoints.md) scope an opt-in restore for
+  the eligible terminal, XTTY, kiosk and Workstation runs. Buildlib owns
+  the content-addressed store and identity; each test gets an isolated
+  writable overlay. Kiosk and Workstation wait on proof that QEMU can
+  save and restore virgl state. Fresh-boot, installer and boot-chain
+  tests stay cold. No checkpoint has been measured here; physical
+  hardware and Apple GPU gates remain open.
 - [Kernel fidelity](kernel-fidelity.md) requires the distribution's
   Rust configuration, toolchain, board DTBs and complete signed module
   inventory. Repacking identical signed files is deterministic. Fresh
