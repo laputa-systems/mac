@@ -95,12 +95,14 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   that sysroot passes [startup on all three kernels](virtual-page-size.md#compare-arm64-executable-startup)
   with 16 KiB-aligned RELRO. The published ARM64 binary still predates
   the fixes and exits 127 on both Aurora kernels, as does the
-  68c0a7d5-pinned XSH release; the XSH pin bump to `82def1ec` is in
-  review. The runtime probe against `82def1ec` exposed hardcoded
-  4096-byte `sysconf`/`getpagesize` in Crabc
-  ([#163](https://github.com/joshuarli/crabc/pull/163) fixes it);
-  requalify XSH, XTTY and the probe against its release before
-  downstream adoption. Arabic pixel failure is waived by the owner;
+  68c0a7d5-pinned XSH release. The runtime probe against `82def1ec`
+  exposed hardcoded 4096-byte `sysconf`/`getpagesize` in Crabc;
+  [#163](https://github.com/joshuarli/crabc/pull/163) fixes it and
+  `release-9e3b3d6c` passes the probe on all three kernels. XSH
+  ([#1824](https://github.com/laputa-systems/xsh/pull/1824)) and XTTY
+  ([#13](https://github.com/laputa-systems/xtty/pull/13)) pins move to
+  `9e3b3d6c`; qualify their release artifacts before Laputa adoption.
+  Arabic pixel failure is waived by the owner;
   font distribution stays a Laputa follow-up. Verify runtime RELRO
   independently of load alignment (16 KiB common page size). Qualify
   the same immutable generation on 4 KiB and on distributed and
