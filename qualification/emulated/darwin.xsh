@@ -37,7 +37,7 @@ pure login_steps(password: Str) -> List[Exchange] {
 export proc verify_discovery(transcript: Str, kernel_size: Int, initrd_size: Int) {
   let lines = transcript.lines()
   let listing = lines |> map .fields()
-  guard ["4974", "generation.json"] in listing and ["430431", "root.json"] in listing else {
+  guard ["1413", "generation.json"] in listing and ["219902", "root.json"] in listing else {
     fail "U-Boot could not list the locked generation"
   }
   let reads = [row.fields()[0] for row in lines if " bytes read in " in row]
