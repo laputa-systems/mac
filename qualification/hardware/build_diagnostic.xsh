@@ -1,13 +1,13 @@
 ##! Assemble the integrated J313 diagnostic candidate from a staged experimental bundle.
 use bsp.firmware.handoff
 use qualification.hardware.boot_record
+use qualification.hardware.j313
 use system.image
 use system.installed_state
-type FirmwareBinding = {catalog_sha256: Str, status: Str, vendorfw_sha256: Str, binding: Str}
 type Artifacts = {image: Str, initrd: Str, uboot: Str, dtb: Str, disk: Str, boot_json: Str, runtime_tar: Str}
 type Gap = {id: Str, status: Str}
 type Manifest = {format: Str, generation_id: Str, receipt_sha256: Str, boot_json_sha256: Str,
-  artifacts: Artifacts, firmware: FirmwareBinding, gaps: List[Gap]}
+  artifacts: Artifacts, firmware: handoff.Binding, gaps: List[Gap]}
 type Current = {id: Str}
 type Activation = {current: Current}
 type SeedFiles = {xsh: Str}
@@ -118,11 +118,11 @@ proc stage_disk(bundle: Path, laputa: Path, root: Path, initrd: Path, receipt_sh
   disk
 }
 
-proc firmware_record(bundle: Path, source: Str, binding: Str, scratch: Path, stage: Path) -> Result[FirmwareBinding] {
+proc firmware_record(bundle: Path, source: Str, binding: Str, scratch: Path, stage: Path) -> Result[handoff.Binding] {
   let catalog = hash.digest_file(bundle / "firmware-manifest.json", "sha256")?.hex()
   if source == "" {
     guard binding == "" else { fail "firmware binding without a vendor archive" }
-    return {catalog_sha256: catalog, status: "catalog-only", vendorfw_sha256: "", binding: ""}
+    return {catalog_sha256: catalog, status: .CatalogOnly, vendorfw_sha256: "", binding: ""}
   }
   let parsed = handoff.parse_binding(binding)?
   let archive_file = stage / "firmware.cpio"
@@ -130,7 +130,7 @@ proc firmware_record(bundle: Path, source: Str, binding: Str, scratch: Path, sta
   let runtime = scratch / "fw-runtime"
   runtime.mkdir()
   let _active = handoff.stage(archive_file, binding, runtime)?
-  {catalog_sha256: catalog, status: "bound", vendorfw_sha256: parsed.sha256, binding}
+  {catalog_sha256: catalog, status: .Bound, vendorfw_sha256: parsed.sha256, binding}
 }
 
 proc verify_mesa(bundle: Path) {
@@ -168,7 +168,9 @@ cli main(bundle: Path, seed: Path, laputa: Path, output: Path, firmware_source =
     let _ = fs.copy_file(disk_source, diag_root, overwrite: false)?
     let receipt_file = scratch / "generation.json"
     debugfs_dump(diag_root, "/var/lib/laputa/generation.json", receipt_file)
-    let receipt_sha256 = hash.digest_file(receipt_file, "sha256")?.hex()
+    let receipt = receipt_file.read_bytes()?
+    let receipt_sha256 = receipt.sha256().hex()
+    let generation = j313.decode_generation(receipt)?
     verify_mesa(bundle)
     let initrd = stage_initrd(bundle, seed, receipt_sha256, scratch)?
     let disk = stage_disk(bundle, laputa, diag_root, initrd, receipt_sha256, scratch)?
@@ -179,7 +181,7 @@ cli main(bundle: Path, seed: Path, laputa: Path, output: Path, firmware_source =
     let boot: boot_record.Boot = {image: hash.digest_file(stage / "Image", "sha256")?.hex(),
       initrd: hash.digest_file(stage / "initrd", "sha256")?.hex(),
       uboot: hash.digest_file(stage / "u-boot.bin", "sha256")?.hex(),
-      identity: {generation_sha256: receipt_sha256, receipt_sha256}}
+      identity: {generation_sha256: generation.sha256, receipt_sha256}}
     let boot_raw = json.encode(boot)?
     (stage / "boot.json").write(boot_raw)
     let boot_sha256 = hash.digest_file(stage / "boot.json", "sha256")?.hex()
@@ -193,7 +195,7 @@ cli main(bundle: Path, seed: Path, laputa: Path, output: Path, firmware_source =
       firmware, gaps: [{id: "ssh-server", status: "experimental-candidate-not-integrated"},
         {id: "state-image-timestamps", status: "varies-per-build"},
         {id: "canonical-mesa-recipe", status: "standalone-runtime-only"},
-        {id: "pivot-root", status: "chroot-until-xsh-pivot-root"}]}
+        {id: "pivot-root", status: "diagnostic-chroot"}]}
     (stage / "diag-manifest.json").write(json.encode(manifest)? + "\n")
     stage.rename(to: output, overwrite: false)
     print f"diagnostic receipt={receipt_sha256} boot={boot_sha256} initrd={boot.initrd} disk={manifest.artifacts.disk}"

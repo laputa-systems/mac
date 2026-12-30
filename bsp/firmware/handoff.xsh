@@ -2,6 +2,29 @@
 
 type VendorArchive = {sha256: Str}
 
+## Firmware inputs recorded by the diagnostic builder.
+export type Binding = {catalog_sha256: Str, status: FirmwareStatus, vendorfw_sha256: Str, binding: Str}
+## A catalog can be distributed without a per-machine archive.
+export enum FirmwareStatus: Str { CatalogOnly = "catalog-only", Bound = "bound" }
+
+## Require the staged firmware files to agree with both diagnostic records.
+export proc verify_bundle(bundle: Path, expected: Binding) {
+  let record = json.read(bundle / "firmware-binding.json")?.require_exact(Binding)?
+  guard record == expected and hash.sha256(bundle / "firmware-manifest.json")?.hex() == expected.catalog_sha256 else {
+    fail "diagnostic firmware metadata changed"
+  }
+  let vendor = bundle / "firmware.cpio"
+  match expected.status {
+    CatalogOnly => {
+      guard expected.binding == "" and expected.vendorfw_sha256 == "" and !vendor.exists() else { fail "unbound firmware" }
+    }
+    Bound => {
+      guard parse_binding(expected.binding)?.sha256 == expected.vendorfw_sha256 and
+          hash.sha256(vendor)?.hex() == expected.vendorfw_sha256 else { fail "diagnostic firmware changed" }
+    }
+  }
+}
+
 ## Decode the exact binding supplied by the trusted boot record.
 export pure parse_binding(binding: Str) -> Result[VendorArchive, Error] {
   guard rx"^sha256:[0-9a-f]{64}$".matches(binding) else { fail "missing vendor firmware binding" }
