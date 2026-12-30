@@ -8,9 +8,9 @@ type RootReport = {
   at_pagesz: Int, uart_irqs: Int, loop_live: Bool, disk_irqs: Int, root_readonly: Bool, sig_enforce: Str, receipt_sha256: Str,
   pid1_argv: List[Str], pid1_exe: Str, scanner_pid: Int, scanner_argv: List[Str],
 }
-const terminal_receipt = "c76b1a10cacc34e1883aa4ccd34207da841ecadadfbc1b5c0e2cc402a33c215c"
-const terminal_ext4 = "f852371022b450d8860e8124958eb17275bb32d34c973c941043463f33d97a73"
-const terminal_image = "64fbae862a7c7e6fa85e9383064eae5beab67d90905c00a6b3b3cc58aa6482aa"
+const terminal_receipt = "c7fff7385f23005e89da8174723d070fb3bb285edcc01f3ade76f90c920c559b"
+const terminal_ext4 = "fd5d16ffb1a491b4c08fc4a5279a9260c164ce7744962e94368914a017dedbd1"
+const terminal_image = "2eaed74a4075683d801b3e52affc262d0f3dccd4668aae813a3b1995126fa2f2"
 
 proc result_frame(log: Path, uboot: Str) -> Result[Str] {
   let transcript = log.read_text()?

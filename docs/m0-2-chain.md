@@ -130,13 +130,13 @@ There is no SMC sensor, bound GPU, command submission or graphics output.
 
 ## Two-way serial check of an immutable root
 
-Use the exact [28-package terminal disk](m1-m2.md) with the first
-partition at sector 2048 and length 968704 sectors. Extract a copy.
+Use the exact qemu-serial generation disk (see below) with the first
+partition at sector 2048 and length 524288 sectors. Extract a copy.
 The runner checks its hash and the guest checks the generation receipt.
 Use the trusted ARM64 XSH seed from the module test with loop support.
 
 ```sh
-dd if="$TMPDIR/terminal/current/disk.img" of="$TMPDIR/terminal.ext4" bs=1048576 skip=1 count=473
+dd if="$TMPDIR/qemu-serial/current/disk.img" of="$TMPDIR/terminal.ext4" bs=1048576 skip=1 count=256
 xsh qualification/emulated/run-chain.xsh -- "$TMPDIR/root-chain" "$QEMU_SPTM" \
   "$TMPDIR/m2-bsp/aura/stage2/aura.bin" "$TMPDIR/m2-bsp/u-boot/u-boot.bin" \
   "$payload" "$seed/xsh" --terminal-root "$TMPDIR/terminal.ext4"
@@ -170,7 +170,7 @@ EVENT empty. Reading all eight bytes checks FIFO ordering.
 
 ## Disk-backed boot and interactive serial login
 
-The optional disk test presents the original 505 MiB GPT image to Linux
+The optional disk test presents the qemu-serial generation's 288 MiB GPT image (256 MiB root partition) to Linux
 through one VirtIO MMIO transport. The host still supplies Image and the
 initramfs to U-Boot. No filesystem image travels inside this initramfs.
 The synthetic transport occupies 0x400000000 and uses level interrupt 606
@@ -200,7 +200,7 @@ cp "$TMPDIR/m0/ramdisk.bin" "$TMPDIR/m0/tc.bin" "$TMPDIR/control/"
 cp "$TMPDIR/m0/m01/bootkc-trampoline.macho" "$TMPDIR/control/m01/"
 python3 qualification/emulated/tools/make_adt.py "$TMPDIR/control/m01/linux.adt" --profile linux
 xsh qualification/emulated/test-dvfs.xsh -- "$TMPDIR/control/m01" --disk
-disk="$TMPDIR/terminal/current/disk.img"
+disk="$TMPDIR/qemu-serial/current/disk.img"
 xsh qualification/emulated/run-chain.xsh -- "$TMPDIR/disk-donor" "$QEMU_SPTM" \
   "$TMPDIR/m2-bsp/aura/stage2/aura.bin" "$TMPDIR/m2-bsp/u-boot/u-boot.bin" \
   "$payload" "$seed/xsh" --terminal-disk "$disk" --serial-login
@@ -233,11 +233,20 @@ the shell to execute a command under UID and GID 1000 on `ttySAC0`,
 return to the prompt and log out successfully. An echoed password
 fails the run. Treat the staging directory and UART log as private.
 
-The fixture disables echo before launching getty and restores the
-terminal after logout. Remove that precaution only after the shipped
-XSH disables echo before showing the password prompt and passes this
-test without it. No account or service is installed in the generation.
-The shipped inittab still launches no serial login service.
+The shipped XSH disables echo before showing the password prompt
+(`tui.read_secret` clears ECHO before writing it), so the fixture
+needs no precaution: passwords never reach the UART log. The
+qualification generation is Laputa's minimal `qemu-serial` profile
+(baselayout accounts and init, the release-backed XSH seed package
+with getty/login core, xinit as PID 1), built with
+`laputa.xsh -- build qemu-serial` on an arm64 host. Its disk
+(SHA-256 `2eaed74a4075683d801b3e52affc262d0f3dccd4668aae813a3b1995126fa2f2`)
+and generation receipt
+(SHA-256 `c7fff7385f23005e89da8174723d070fb3bb285edcc01f3ade76f90c920c559b`)
+are pinned in `run-chain.xsh`; the generation `/usr/bin/xsh` is
+byte-identical to the release-a8516f74b binary qualified in
+[virtual-page-size.md](virtual-page-size.md). No service beyond
+baselayout's accounts and the xinit scan is installed in the generation.
 
 ### Admit desktop and UART sessions
 
