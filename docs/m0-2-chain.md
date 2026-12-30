@@ -240,13 +240,16 @@ qualification generation is Laputa's minimal `qemu-serial` profile
 (baselayout accounts and init, the release-backed XSH seed package
 with getty/login core, xinit as PID 1), built with
 `laputa.xsh -- build qemu-serial` on an arm64 host. Its disk
-(SHA-256 `2eaed74a4075683d801b3e52affc262d0f3dccd4668aae813a3b1995126fa2f2`)
+(SHA-256 `9e042a4392af8a5588e7d13da274fbb45f85e8072ecf0673cc8ec16ea129662f`)
 and generation receipt
-(SHA-256 `c7fff7385f23005e89da8174723d070fb3bb285edcc01f3ade76f90c920c559b`)
+(SHA-256 `7b5fa065540ea73750a1c3490e8ef9616891df914a359e46b266ef643af9bc47`)
 are pinned in `run-chain.xsh`; the generation `/usr/bin/xsh` is
 byte-identical to the release-a8516f74b binary qualified in
 [virtual-page-size.md](virtual-page-size.md). No service beyond
-baselayout's accounts and the xinit scan is installed in the generation.
+baselayout's accounts and the xinit scan is required for serial login.
+Laputa's separate reboot test uses the same disk with a private state
+image and the `LAPUTA_SERIAL_PROOF_FLAG=1` kernel argument. Leave that
+flag unset for the read-only Aurora login and loop checks.
 
 ### Admit desktop and UART sessions
 
