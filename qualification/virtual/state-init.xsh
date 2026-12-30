@@ -20,7 +20,13 @@ proc check() {
   p"/run".mkdir()
   p"/var".mkdir()
   linux.mount(b"/root/var", p"/var", options: ["bind"])
-  linux.mount(b"/dev/vdb", state, fstype: "xfs", options: ["nosuid", "nodev"])
+  let partitioned = p"/state-label".exists()?
+  if partitioned {
+    let label = p"/state-label".read_text()?
+    guard f"PARTNAME={label}" in p"/sys/block/vdb/vdb3/uevent".read_lines()? else { fail "wrong GPT state partition" }
+  }
+  let device = if partitioned { b"/dev/vdb3" } else { b"/dev/vdb" }
+  linux.mount(device, state, fstype: "xfs", options: ["nosuid", "nodev"])
   let expected = p"/receipt".read_text()?
   let receipt = root / "var/lib/laputa/generation.json"
   guard hash.digest_file(receipt, "sha256")?.hex() == expected else { fail "wrong generation" }

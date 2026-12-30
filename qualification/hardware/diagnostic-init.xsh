@@ -2,6 +2,7 @@
 const console = p"/dev/console"
 const interpreter = p"/newroot/usr/bin/xsh"
 type Scanner = {pid: Int, start_time_ms: Int}
+type Receipt = {generation_sha256: Str}
 
 proc page_size() -> Result[Int] {
   let auxv = p"/proc/self/auxv".read_bytes()?
@@ -33,9 +34,10 @@ proc candidates(override: Str) -> Result[List[Str]] {
   } |> sort
 }
 
-proc probe_root(expected: Str) -> Result[Str] {
+proc probe_root(expected: Str) -> Result[Bool] {
   p"/newroot".mkdir()
   let override = root_override()
+  var observed = ""
   let deadline = time.monotonic()? + 30000000000
   while time.monotonic()? < deadline {
     let devices = candidates(override)?
@@ -45,15 +47,19 @@ proc probe_root(expected: Str) -> Result[Str] {
           continue
         }
         let receipt = p"/newroot/var/lib/laputa/generation.json"
-        if receipt.exists() and hash.digest_file(receipt, "sha256")?.hex() == expected {
-          return device
+        if receipt.exists() {
+          observed = hash.digest_file(receipt, "sha256")?.hex()
+          return true when observed == expected
         }
         linux.umount(p"/newroot")
       }
     }
     time.sleep(100ms)
   }
-  fail "no external root matches the diagnostic receipt"
+  guard observed != "" else { fail "no external root supplied a generation receipt" }
+  let refusal = json.encode({expected_sha256: expected, rejected_sha256: observed})?
+  console.write(f"XSH {refusal} END\n")
+  false
 }
 
 proc start() {
@@ -69,7 +75,10 @@ proc start() {
   for file in p"/plan".read_lines()? { linux.insmod(fp"/mods/{file}") }
   let expected = p"/receipt.sha256".read_text()?.trim()
   guard rx"^[0-9a-f]{64}$".matches(expected) else { fail "invalid baked receipt digest" }
-  let _device = probe_root(expected)?
+  if !probe_root(expected)? {
+    linux.poweroff()
+    fail "poweroff returned after receipt rejection"
+  }
   guard p"/newroot/usr/bin/xsh".executable() and p"/newroot/init".exists() else { fail "missing generation init" }
   p"/overlay".mkdir()
   linux.mount(b"tmpfs", p"/overlay", fstype: "tmpfs", options: ["nosuid", "nodev"])
@@ -106,7 +115,11 @@ proc observe(receipt: Str) {
       fp"/proc/{pid}/root".readlink()? == p"/newroot" else { fail "wrong scanner interpreter or root" }
     let roots = [line.fields() for line in p"/proc/self/mounts".read_lines()? if line.fields().len() == 6 and line.fields()[1] == "/newroot"]
     guard roots.len() == 1 and roots[0][2] == "ext4" and "ro" in roots[0][3].split(",") else { fail "expected read-only ext4 root" }
+    let raw = p"/newroot/var/lib/laputa/generation.json".read_bytes()?
+    guard raw.sha256().hex() == receipt else { fail "running generation receipt changed" }
+    let generation = json.decode(raw as Str)?.require(Receipt)?
     let report = json.encode({board: "j313-diagnostic", at_pagesz: page_size()?, receipt_sha256: receipt,
+      generation_sha256: generation.generation_sha256,
       root_readonly: true, sig_enforce: "Y", pid1_exe: interpreter.display(), scanner_pid: pid})?
     console.write(f"XSH {report} END\n")
     return

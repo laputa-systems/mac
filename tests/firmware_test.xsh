@@ -1,5 +1,30 @@
 use bsp.firmware.handoff
 
+test diagnostic_bundle_checks_firmware_and_catalog [fs, error] {
+  tempdir dir {
+    let catalog = dir / "firmware-manifest.json"
+    let record = dir / "firmware-binding.json"
+    let archive_file = dir / "firmware.cpio"
+    catalog.write("catalog")
+    let empty: handoff.Binding = {catalog_sha256: hash.sha256(catalog)?.hex(), status: .CatalogOnly,
+      vendorfw_sha256: "", binding: ""}
+    record.write(json.encode(empty)?)
+    handoff.verify_bundle(dir, empty)
+    archive_file.write("fixture")
+    assert handoff.verify_bundle(dir, empty) is Err(_)
+    let digest = hash.sha256(archive_file)?.hex()
+    let bound: handoff.Binding = {...empty, status: .Bound, vendorfw_sha256: digest, binding: f"sha256:{digest}"}
+    assert handoff.verify_bundle(dir, bound) is Err(_)
+    record.write(json.encode(bound)?)
+    handoff.verify_bundle(dir, bound)
+    archive_file.write("different")
+    assert handoff.verify_bundle(dir, bound) is Err(_)
+    archive_file.write("fixture")
+    catalog.write("different")
+    assert handoff.verify_bundle(dir, bound) is Err(_)
+  }
+}
+
 test vendor_firmware_requires_the_bound_complete_archive [error, fs] {
   tempdir dir {
     let root = dir / "source"

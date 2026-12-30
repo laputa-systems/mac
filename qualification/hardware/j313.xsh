@@ -6,7 +6,8 @@ type Receipt = {format: Format, target: Target, generation_sha256: Str}
 ## Canonical ARM64 generation identity inside the verified receipt.
 export type Generation = {sha256: Str}
 
-proc decode_generation(receipt: Bytes) -> Result[Generation, Error] {
+## Decode the generation digest carried inside an ARM64 receipt.
+export proc decode_generation(receipt: Bytes) -> Result[Generation, Error] {
   let wire = json.decode(receipt as Str)?.require(Receipt)?
   guard rx"^[0-9a-f]{64}$".matches(wire.generation_sha256) else { fail "invalid generation digest" }
   {sha256: wire.generation_sha256}
