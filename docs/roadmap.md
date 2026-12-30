@@ -100,9 +100,15 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
   [#163](https://github.com/joshuarli/crabc/pull/163) fixes it and
   `release-9e3b3d6c` passes the probe on all three kernels. XSH
   ([#1824](https://github.com/laputa-systems/xsh/pull/1824)) and XTTY
-  ([#13](https://github.com/laputa-systems/xtty/pull/13)) pins move to
-  `9e3b3d6c`; qualify their release artifacts before Laputa adoption.
-  Arabic pixel failure is waived by the owner;
+  ([#13](https://github.com/laputa-systems/xtty/pull/13)) pins moved to
+  `9e3b3d6c`. XTTY
+  [release-25e73d1](https://github.com/laputa-systems/xtty/releases/tag/release-25e73d1253f199e799e541c5b35470f39484c6c9)
+  is published (DMG built on the M1 Max host; Linux tarballs from the
+  `9e3b3d6c` sysroots, aarch64 startup-validated 3/3) and Laputa's
+  recipe pin follows in
+  [#329](https://github.com/laputa-systems/laputa/pull/329). The XSH
+  release artifact on `9e3b3d6c` still needs its three-kernel mac
+  qualification once CI cuts it. Arabic pixel failure is waived by the owner;
   font distribution stays a Laputa follow-up. Verify runtime RELRO
   independently of load alignment (16 KiB common page size). Qualify
   the same immutable generation on 4 KiB and on distributed and
