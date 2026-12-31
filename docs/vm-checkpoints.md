@@ -191,7 +191,7 @@ nothing and every run boots fresh. Retention uses `BUILDLIB_VM_CHECKPOINT_KEEP`
   time. Record or fix that cache state when comparing cold and restored runs,
   or the measurement will mix cache warming with checkpoint restore.
 - **Upstream number.** Tabphone's 45.4x is one report on an M4 Max. Measure on
-  Threadripper and m1-max with each profile's own workload. Report elapsed
+  Threadripper and `sentry` with each profile's own workload. Report elapsed
   seconds, profile, generation, kernel and host, and keep the existing 180 s
   proof deadline and admission lock until evidence supports a change.
 - **Buildlib's probe results.** Buildlib reported from one M5 Max with macOS
@@ -218,7 +218,7 @@ nothing and every run boots fresh. Retention uses `BUILDLIB_VM_CHECKPOINT_KEEP`
 ## Adoption path
 
 1. Buildlib publishes the checkpoint interface and its own synthetic tests.
-2. `mac` prototypes terminal and XTTY (2D) first, on Threadripper and m1-max,
+2. `mac` prototypes terminal and XTTY (2D) first, on Threadripper and `sentry`,
    through an opt-in path with a disposable store and per-test overlays. Record
    restored against cold time and the negative controls below. No qualification
    result or default changes in this step.
