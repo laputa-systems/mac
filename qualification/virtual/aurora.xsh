@@ -45,12 +45,9 @@ export proc stage(seed: Path, root: Path, init: Path) -> Result[Unit, Error] {
 }
 
 ## Require a single serial result and clean QEMU exit.
-export proc boot(dir: Path, image: Path, initrd: Path, cmdline: Str, drives: List[Str] = []) -> Result[Str, Error] {
-  let qemu = process.which("qemu-system-aarch64")?
-  let argv = [qemu.display(), "-machine", "virt", "-cpu", "max", "-accel", "tcg", "-m", "1024",
-    "-nographic", "-nic", "none", "-no-reboot", @drives, "-kernel", image.display(),
-    "-initrd", initrd.display(), "-append", f"console=ttyAMA0 quiet {cmdline}"]
-  let guest = vm.start(qemu, argv, dir / "serial", dir / "stderr")?
+export proc boot(dir: Path, image: Path, initrd: Path, cmdline: Str, drives: List[Str] = [],
+    network: List[Str] = ["-nic", "none"]) -> Result[Str, Error] {
+  let guest = start_guest(dir, image, initrd, cmdline, drives, network)?
   defer { vm.stop(guest) }
   let exited = vm.wait_exit(guest, time.monotonic()? + 180000000000)
   if exited is Err(_) { eprint (vm.qemu_log_text(guest.console_log, guest.qemu_log)?) }
@@ -64,6 +61,35 @@ export proc boot(dir: Path, image: Path, initrd: Path, cmdline: Str, drives: Lis
     if let Ok(log) = vm.qemu_log_text(guest.console_log, guest.qemu_log) { eprint $log }
   }
   report?
+}
+
+## Require a clean guest exit whose console carries EXPECTED and no success frame.
+export proc boot_failure(dir: Path, image: Path, initrd: Path, cmdline: Str, expected: Str, drives: List[Str] = [],
+    network: List[Str] = ["-nic", "none"]) -> Result[Str, Error] {
+  let guest = start_guest(dir, image, initrd, cmdline, drives, network)?
+  defer { vm.stop(guest) }
+  let exited = vm.wait_exit(guest, time.monotonic()? + 180000000000)
+  if exited is Err(_) { eprint (vm.qemu_log_text(guest.console_log, guest.qemu_log)?) }
+  let status = exited?
+  let console = guest.console_log.read_text()?
+  guard status.ok else {
+    eprint (vm.qemu_log_text(guest.console_log, guest.qemu_log)?)
+    fail "expected clean guest exit"
+  }
+  guard console.find(expected) != null else {
+    eprint (vm.qemu_log_text(guest.console_log, guest.qemu_log)?)
+    fail f"missing expected guest failure: {expected}"
+  }
+  guard serial_report(guest.console_log) is Err(_) else { fail "guest reported success after failure" }
+  console
+}
+
+proc start_guest(dir: Path, image: Path, initrd: Path, cmdline: Str, drives: List[Str], network: List[Str]) -> Result[vm.Guest, Error] {
+  let qemu = process.which("qemu-system-aarch64")?
+  let argv = [qemu.display(), "-machine", "virt", "-cpu", "max", "-accel", "tcg", "-m", "1024",
+    "-nographic", @network, "-no-reboot", @drives, "-kernel", image.display(),
+    "-initrd", initrd.display(), "-append", f"console=ttyAMA0 quiet {cmdline}"]
+  vm.start(qemu, argv, dir / "serial", dir / "stderr")
 }
 
 ## Both machines frame the PID 1 result before requesting poweroff.

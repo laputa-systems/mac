@@ -12,7 +12,7 @@ These immutable revisions are discovery snapshots, not an asserted coherent rele
 
 | Source | Starting revision | Use |
 |---|---|---|
-| [Laputa](https://github.com/laputa-systems/laputa/tree/4b677fcc8f7b46bff1154c05e0dfeb554f1c2cdc) | 4b677fcc8f7b46bff1154c05e0dfeb554f1c2cdc | canonical generation/QMP proof |
+| [Laputa](https://github.com/laputa-systems/laputa/tree/37970b47cf68811d7e141a447d254685ad140294) | 37970b47cf68811d7e141a447d254685ad140294 | canonical generation/QMP proof |
 | [Aura](https://github.com/aurora-silicon/aura/tree/ecbbee14a49d85ec666b3f0e86707a012b05c930) | ecbbee14a49d85ec666b3f0e86707a012b05c930 | boot, proxy |
 | [Aurora Linux](https://github.com/aurora-silicon/linux/tree/7c2a49d8ac1d83b06cc109d49b35351461136626) | 7c2a49d8ac1d83b06cc109d49b35351461136626 | Apple drivers |
 | [Aurora Mesa](https://github.com/aurora-silicon/mesa/tree/23605536fbee3ca36c306a9ccc1a4a3029dd099c) | 23605536fbee3ca36c306a9ccc1a4a3029dd099c | AGX, DRM shim |
@@ -154,10 +154,12 @@ MAC-1 and how to resume it.
   kiosk images now exercise activation and fallback. The
   [integrated diagnostic candidate](m1-m2.md#assemble-the-integrated-diagnostic-candidate)
   joins the diagnostic initrd, `boot.json`, firmware binding, ESP disk
-  and XFS state into one exercised artifact set; an SSH server source,
-  the canonical Mesa recipe and the transition from diagnostic chroot
-  to an installed root remain open.
-  APFS free-space discovery,
+  and XFS state into one exercised artifact set. The maintained XTTY
+  profile now includes the canonical OxiSH SSH service, firewall and
+  `mesa-aurora` package in Laputa #384 and #387; the guest seeds state,
+  reports health and confirms a host activation upgrade in QEMU. The
+  transition from diagnostic chroot to an installed root, the OxiSH
+  collector forced-command/PTY restriction, APFS free-space discovery,
   disposable guest installation, recovery and native boot policy remain
   open. Retain all input, audio safety and physical testing gates above.
 - Hosted amd64 and arm64 Linux run the emulators, qualify bootloader
