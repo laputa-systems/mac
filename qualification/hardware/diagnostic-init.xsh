@@ -3,6 +3,27 @@ const console = p"/dev/console"
 const interpreter = p"/newroot/usr/bin/xsh"
 type Scanner = {pid: Int, start_time_ms: Int}
 type Receipt = {generation_sha256: Str}
+enum FirmwareStatus: Str { CatalogOnly = "catalog-only", Bound = "bound" }
+type FirmwareBinding = {catalog_sha256: Str, status: FirmwareStatus, vendorfw_sha256: Str, binding: Str}
+type ServiceHealth = {name: Str, state: Str}
+type ServiceReady = {name: Str, boottime_ns: Int}
+type BootTimings = {first_userspace_boottime_ns: Int, service_ready_boottime_ns: List[ServiceReady]}
+type HealthReport = {format: Str, generation_id: Str, boot_serial: Int, root_digest: Str, profile: Str,
+  services: List[ServiceHealth], timings: BootTimings}
+type BootMarker = {generation_id: Str, boot_serial: Int}
+enum DiagnosticFailure: Str {
+  FirmwareArchiveChanged = "firmware-archive-changed",
+  UnboundFirmwareArchive = "unbound-firmware-archive",
+  MissingGenerationReceipt = "missing-generation-receipt",
+}
+type FailureNotice = {reason: DiagnosticFailure}
+const firmware_runtime = p"/run/laputa-firmware"
+const firmware_active = p"/run/laputa-firmware/vendorfw"
+
+proc announce_failure(reason: DiagnosticFailure) {
+  console.write(f"LAPUTA_DIAGNOSTIC_FAILURE {json.encode(FailureNotice(reason:))?}\n")
+}
+
 
 proc page_size() -> Result[Int] {
   let auxv = p"/proc/self/auxv".read_bytes()?
@@ -62,6 +83,75 @@ proc probe_root(expected: Str) -> Result[Bool] {
   false
 }
 
+proc stage_firmware() {
+  let binding_file = p"/firmware-binding.json"
+  let catalog_file = p"/firmware-manifest.json"
+  guard binding_file.is_file() and catalog_file.is_file() else { fail "missing firmware catalog or binding" }
+  let binding = json.read(binding_file)?.require_exact(FirmwareBinding)?
+  guard hash.sha256(catalog_file)?.hex() == binding.catalog_sha256 else { fail "firmware catalog changed" }
+  match binding.status {
+    CatalogOnly => {
+      guard binding.vendorfw_sha256 == "" and binding.binding == "" and !p"/firmware.cpio".exists() else {
+        announce_failure(.UnboundFirmwareArchive)
+        fail "unbound firmware carried an archive"
+      }
+      console.write("LAPUTA_FIRMWARE_CATALOG_ONLY\n")
+    }
+    Bound => {
+      guard rx"^sha256:[0-9a-f]{64}$".matches(binding.binding) and binding.binding[7..] == binding.vendorfw_sha256 else {
+        fail "invalid firmware binding"
+      }
+      guard p"/firmware.cpio".is_file() else { fail "bound firmware archive is missing" }
+      if !p"/run".exists() { p"/run".mkdir() }
+      firmware_runtime.mkdir()
+      linux.mount(b"tmpfs", firmware_runtime, fstype: "tmpfs", options: ["nosuid", "nodev", "mode=0700"])
+      let work = p"/run/laputa-firmware/work"
+      work.mkdir()
+      let copy = p"/run/laputa-firmware/work/firmware.cpio"
+      let _ = fs.copy_file(p"/firmware.cpio", copy, overwrite: false)?
+      guard hash.digest_file(copy, "sha256")?.hex() == binding.vendorfw_sha256 else {
+        announce_failure(.FirmwareArchiveChanged)
+        fail "firmware archive changed"
+      }
+      let extracted = p"/run/laputa-firmware/work/extracted"
+      archive.extract(copy, extracted, .Cpio, links: .Refuse)
+      let vendor = p"/run/laputa-firmware/work/extracted/vendorfw"
+      let manifest = p"/run/laputa-firmware/work/extracted/vendorfw/.vendorfw.manifest"
+      guard manifest.is_file() and manifest.metadata()?.size > 0 else { fail "incomplete vendor firmware" }
+      copy.remove()
+      vendor.rename(to: firmware_active, overwrite: false)
+      let search = p"/sys/module/firmware_class/parameters/path"
+      guard search.exists() else { fail "kernel firmware search path is unavailable" }
+      search.write(f"{firmware_active}")
+      console.write(f"LAPUTA_FIRMWARE_BOUND {binding.vendorfw_sha256}\n")
+    }
+  }
+}
+
+proc state_device() -> Result[Path] {
+  var found = []
+  for entry in fs.children(p"/sys/class/block")? {
+    let uevent = fp"{entry.path}/uevent"
+    if uevent.exists() and "PARTNAME=LAPUTA_STATE" in uevent.read_lines()? {
+      found += [fp"/dev/{entry.name}"]
+    }
+  }
+  guard found.len() == 1 else { fail f"expected one LAPUTA_STATE partition, found {found.len()}" }
+  Ok(found[0])
+}
+
+proc prepare_state() {
+  let device = state_device()?
+  let mount_point = p"/state"
+  mount_point.mkdir()
+  linux.mount(device.bytes(), mount_point, fstype: "xfs", options: ["nosuid", "nodev"])
+  let status = process.run(process.command_argv("/xsh", ["/xsh", "/prepare-state.xsh", "--", "/newroot", "/state"],
+    env: {XSH_MODULE_PATH: "/usr/lib/laputa-state"}))?
+  linux.umount(mount_point)
+  mount_point.remove()
+  guard status.ok else { fail "state preparation failed" }
+}
+
 proc start() {
   for dir in [p"/proc", p"/sys", p"/dev"] {
     if !dir.exists() { dir.mkdir() }
@@ -72,13 +162,20 @@ proc start() {
   let enforce = p"/sys/module/module/parameters/sig_enforce"
   if enforce.exists() { enforce.write("1\n") }
   guard !enforce.exists() or enforce.read_text()?.trim() == "Y" else { fail "module signatures optional" }
+  stage_firmware()
   for file in p"/plan".read_lines()? { linux.insmod(fp"/mods/{file}") }
-  let expected = p"/receipt.sha256".read_text()?.trim()
+  let receipt_path = p"/receipt.sha256"
+  guard receipt_path.exists() else {
+    announce_failure(.MissingGenerationReceipt)
+    fail "generation receipt digest is missing"
+  }
+  let expected = receipt_path.read_text()?.trim()
   guard rx"^[0-9a-f]{64}$".matches(expected) else { fail "invalid baked receipt digest" }
   if !probe_root(expected)? {
     linux.poweroff()
     fail "poweroff returned after receipt rejection"
   }
+  prepare_state()
   guard p"/newroot/usr/bin/xsh".executable() and p"/newroot/init".exists() else { fail "missing generation init" }
   p"/overlay".mkdir()
   linux.mount(b"tmpfs", p"/overlay", fstype: "tmpfs", options: ["nosuid", "nodev"])
@@ -95,6 +192,48 @@ proc start() {
   let _ = process.spawn(process.command_argv("/xsh", ["/xsh", "/init", "--", "observe", expected], stderr: console))?
   linux.chroot(p"/newroot")
   unix.exec(process.command_argv("/init", ["/init"], cwd: p"/"))
+}
+
+proc diagnostic_health(generation_sha256: Str) -> Result[Str] {
+  let health_path = p"/newroot/run/laputa-health.json"
+  let deadline = time.monotonic()? + 180000000000
+  while !health_path.exists() {
+    guard time.monotonic()? < deadline else { fail "maintained health report timeout" }
+    time.sleep(100ms)
+  }
+  let health = json.decode(health_path.read_text()?)?.require_exact(HealthReport)?
+  guard health.format == "laputa-guest-health-1" and health.profile == "qemu-maintained-xtty" and
+    health.root_digest == generation_sha256 else { fail "maintained health report differs" }
+  let oxish = [service for service in health.services if service.name == "oxish"]
+  let firewall = [service for service in health.services if service.name == "firewall"]
+  guard oxish.len() == 1 and oxish[0].state == "running" else { fail "oxish is not running" }
+  guard firewall.len() == 1 and firewall[0].state == "running" else { fail "firewall is not running" }
+  let host_key = p"/newroot/etc/oxish/host_ed25519_key"
+  let accounts = p"/newroot/etc/oxish/accounts"
+  guard host_key.exists() and host_key.metadata()?.size > 0 else { fail "missing oxish host key" }
+  guard accounts.exists() and accounts.metadata()?.size > 0 else { fail "missing oxish accounts" }
+  let markers = p"/newroot/var/log/boot-markers.log"
+  let marker_deadline = time.monotonic()? + 15000000000
+  var matched = false
+  while time.monotonic()? < marker_deadline {
+    if markers.exists() {
+      for line in markers.read_text()?.lines() {
+        continue when line.trim() == ""
+        let marker = json.decode(line)?.require(BootMarker)?
+        if marker.generation_id == health.generation_id and marker.boot_serial == health.boot_serial {
+          matched = true
+        }
+      }
+      break when matched
+    }
+    time.sleep(100ms)
+  }
+  guard markers.exists() else { fail "missing boot marker log" }
+  let marker_lines = [line for line in markers.read_text()?.lines() if line.trim() != ""]
+  guard matched else { fail "boot marker was not appended" }
+  let summary = {health: health, host_key_sha256: hash.digest_file(host_key, "sha256")?.hex(),
+    accounts_sha256: hash.digest_file(accounts, "sha256")?.hex(), boot_markers: marker_lines.len()}
+  Ok(json.encode(summary)?)
 }
 
 proc observe(receipt: Str) {
@@ -118,6 +257,10 @@ proc observe(receipt: Str) {
     let raw = p"/newroot/var/lib/laputa/generation.json".read_bytes()?
     guard raw.sha256().hex() == receipt else { fail "running generation receipt changed" }
     let generation = json.decode(raw as Str)?.require(Receipt)?
+    if "LAPUTA_DIAGNOSTIC_HEALTH=1" in p"/proc/cmdline".read_text()?.fields() {
+      let summary = diagnostic_health(generation.generation_sha256)?
+      console.write(f"LAPUTA_DIAGNOSTIC_HEALTH {summary}\n")
+    }
     let report = json.encode({board: "j313-diagnostic", at_pagesz: page_size()?, receipt_sha256: receipt,
       generation_sha256: generation.generation_sha256,
       root_readonly: true, sig_enforce: "Y", pid1_exe: interpreter.display(), scanner_pid: pid})?

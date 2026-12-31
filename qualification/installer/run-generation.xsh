@@ -9,7 +9,9 @@ use system.installed_activation as installed
 
 const terminal_pin = "4dd5efb23ee9b69699a29beabc3c1ffbbd532d2a4342e7e0a9698779e4799632"
 const kiosk_pin = "07c6a9726e823dba5af00072db6f2331160062a91afcfd1da0f36aa9ca40deea"
-enum FixtureProfile { Terminal, Kiosk }
+const maintained_pin = "1eea4ec5b3fa5e973db7288e4377c5cefe9d683b23b0309d7f1953b62505c768"
+const previous_pin = "8b99a71c2d261d29e1008b99c109692d854d173a97e78dbce918dbc338c9c191"
+enum FixtureProfile { Terminal, Kiosk, Maintained, Previous }
 type Generation = {profile: FixtureProfile, generation_sha256: Str, build_plan_sha256: Str}
 error FixtureError = DamagedBsp | ExistingOutput | WrongManifest | DamagedFile | WrongReceipt | WrongFormat | WrongTarget | WrongProfile | WrongPlan
 
@@ -17,6 +19,8 @@ pure label(role: FixtureProfile) -> Str {
   match role {
     Terminal => "terminal"
     Kiosk => "kiosk"
+    Maintained => "maintained"
+    Previous => "previous"
   }
 }
 
@@ -33,6 +37,8 @@ proc decode_generation(receipt: Record, plan: Record) -> Result[Generation] {
   let profile = match receipt.get("profile")?.require(Str)? {
     "qemu-tinyland-terminal" => Terminal
     "qemu-tinyland-ghostty" => Kiosk
+    "qemu-maintained-xtty" => Maintained
+    "qemu-xtty" => Previous
     else => { return Err(FixtureError.WrongProfile("unsupported fixture profile")) }
   }
   let generation_sha256 = receipt.get("generation_sha256")?.require(Str)?
@@ -101,17 +107,22 @@ proc publish(state: Path, bundle: Path, expected: Str, role: FixtureProfile, app
     }
   }
   guard bytes.read_at(kernel, 56, 4)? == b"ARMd" else { fail "expected an ARM64 Linux Image" }
-  let identity = installed.installed_generation(receipt.sha256().hex(), hash.digest_file(kernel, "sha256")?.hex())
+  let kernel_sha256 = hash.digest_file(kernel, "sha256")?.hex()
+  let identity: activation.GenerationReceipt = {
+    id: installed.installed_generation(receipt.sha256().hex(), kernel_sha256).id,
+    kernel: kernel_sha256,
+    root_digest: generation.generation_sha256,
+  }
   let root_image = incoming / "root.ext4"
   image.extract_root_partition(files / "disk.img", root_image)
-  verify_receipt(root_image, identity.root_digest)
-  let admission = installed.publish_generation(state, identity, kernel, root_image, state_format, take_root: true)?
+  verify_receipt(root_image, receipt.sha256().hex())
+  let admission = activation.activation_publish_image(state, identity, kernel, root_image, state_format, take_disk: true)?
   guard admission.kernel_sha256 == identity.kernel else { fail "published kernel changed" }
   print f"{label(role)} generation={generation.generation_sha256} plan={generation.build_plan_sha256} installed={identity.id} root={admission.disk_sha256}"
   admission
 }
 
-proc stage_j313(inputs: Path, output: Path, terminal: Path, kiosk: Path) {
+proc stage_j313(inputs: Path, output: Path, maintained: Path, previous: Path) {
   guard !output.exists() else { return Err(FixtureError.ExistingOutput("require fresh experimental output")) }
   let scratch = fs.tempdir_in(output.parent())?
   let bundle = scratch.host_path()? / "j313"
@@ -130,32 +141,37 @@ proc stage_j313(inputs: Path, output: Path, terminal: Path, kiosk: Path) {
   pins.copy(to: bundle / "experimental.sha256")
   let state = scratch.host_path()? / "trial"
   state.mkdir()
-  let current = publish(state, terminal, terminal_pin, Terminal, apple: bundle)?
-  let trial = publish(state, kiosk, kiosk_pin, Kiosk, apple: bundle)?
-  activation.activation_install(state, current.generation, {revision: 1, images: [current, trial]})
-  activation.activation_stage(state, trial.generation)
+  let candidate = publish(state, maintained, maintained_pin, Maintained, apple: bundle)?
+  let fallback = publish(state, previous, previous_pin, Previous, apple: bundle)?
+  activation.activation_install(state, fallback.generation, {revision: 1, images: [candidate, fallback]})
+  activation.activation_stage(state, candidate.generation)
   for attempt in range(1, activation.ACTIVATION_MAX_BOOT_ATTEMPTS + 1) {
     let launch = activation.activation_select_image(state)?
-    guard launch.image.id == trial.generation.id and launch.boot_serial == attempt else { fail "wrong trial selection" }
+    guard launch.image.id == candidate.generation.id and launch.boot_serial == attempt else { fail "wrong trial selection" }
   }
   let restored = activation.activation_select_image(state)?
-  guard restored.image.id == current.generation.id and restored.failed == trial.generation else { fail "rollback failed" }
+  guard restored.image.id == fallback.generation.id and restored.failed == candidate.generation else { fail "rollback failed" }
   let fresh = bundle / "generations"
   fresh.mkdir()
   (state / "images").rename(to: fresh / "images", overwrite: false)
-  activation.activation_install(fresh, current.generation, {revision: 1, images: [current, trial]})
+  activation.activation_install(fresh, fallback.generation, {revision: 1, images: [candidate, fallback]})
+  activation.activation_stage(fresh, candidate.generation)
+  let upgrade = activation.activation_select_image(fresh)?
+  guard upgrade.image.id == candidate.generation.id and upgrade.boot_serial == 1 else { fail "wrong upgrade selection" }
+  activation.activation_confirm_health(fresh, candidate.generation.id)?
   let initial = activation.activation_status(fresh)?
-  guard initial.current == current.generation and initial.pending == null and initial.failure == null and
-    initial.boot_serial == 0 else { fail "unexpected initial activation" }
+  guard initial.current == candidate.generation and initial.fallback == fallback.generation and
+    initial.pending == null and initial.failure == null and initial.boot_serial == 1 and
+    initial.last_operation == "confirmed" else { fail "unexpected upgraded activation" }
   bundle.rename(to: output, overwrite: false)
-  print f"experimental j313 restored={restored.image.id} failed={trial.generation.id}"
+  print f"experimental j313 installed={candidate.generation.id} fallback={fallback.generation.id} rollback={restored.image.id} upgrade-serial={upgrade.boot_serial}"
 }
 
 cli main(terminal: Path, terminal_sums: Str, kiosk: Path, kiosk_sums: Str, j313_inputs = "", j313_output = "") {
   if j313_inputs != "" or j313_output != "" {
     guard j313_inputs != "" and j313_output != "" else { fail "require both J313 paths" }
-    guard terminal_sums == terminal_pin and
-      kiosk_sums == kiosk_pin else { fail "wrong J313 generation pins" }
+    guard terminal_sums == maintained_pin and
+      kiosk_sums == previous_pin else { fail "wrong J313 generation pins" }
     stage_j313(fp"{j313_inputs}", fp"{j313_output}", terminal, kiosk)
     return
   }
@@ -163,6 +179,8 @@ cli main(terminal: Path, terminal_sums: Str, kiosk: Path, kiosk_sums: Str, j313_
   let receipt = {format: "laputa-generation-1", target: plan.target, profile: "qemu-tinyland-terminal",
     generation_sha256: b"generation".sha256().hex(), build_plan_sha256: plan.plan_sha256}
   assert decode_generation(receipt, plan)?.profile == Terminal
+  assert decode_generation({...receipt, profile: "qemu-maintained-xtty"}, plan)?.profile == Maintained
+  assert decode_generation({...receipt, profile: "qemu-xtty"}, plan)?.profile == Previous
   assert decode_generation({...receipt, format: "other"}, plan) is Err(FixtureError.WrongFormat {..})
   assert decode_generation(receipt, {...plan, format: "other"}) is Err(FixtureError.WrongFormat {..})
   assert decode_generation({...receipt, target: "x86_64-linux-musl"}, plan) is Err(FixtureError.WrongTarget {..})

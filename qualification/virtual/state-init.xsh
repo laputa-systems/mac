@@ -29,7 +29,7 @@ proc check() {
   linux.mount(device, state, fstype: "xfs", options: ["nosuid", "nodev"])
   let expected = p"/receipt".read_text()?
   let receipt = root / "var/lib/laputa/generation.json"
-  guard hash.digest_file(receipt, "sha256")?.hex() == expected else { fail "wrong generation" }
+  guard json.get(json.read(receipt)?, ["generation_sha256"], "").require(Str)? == expected else { fail "wrong generation" }
   let prior = p"/prior".read_text()?
   if prior == "" {
     assert installed_state.check_state_trees(state) is Err(_)
@@ -37,7 +37,7 @@ proc check() {
   }
   installed_state.check_state_trees(state)
   guard installed_state.bind_state(state, p"/")?.is_empty() else { fail "incomplete state" }
-  guard hash.digest_file(p"/var/lib/laputa/generation.json", "sha256")?.hex() == expected else { fail "state hid receipt" }
+  guard json.get(json.read(p"/var/lib/laputa/generation.json")?, ["generation_sha256"], "").require(Str)? == expected else { fail "state hid receipt" }
   let saved = p"/home/sequence"
   if prior == "" {
     guard !saved.exists() else { fail "stale state" }

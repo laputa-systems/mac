@@ -43,9 +43,12 @@ Each row names donor recipe directories. The lock calls linux-aurora
    `aurora-peripherals.service` follows local filesystems and precedes Bluetooth.
    The XSH staging helper checks a private copy, extracts into a fresh directory
    and publishes only a complete tree with a nonempty manifest. It requires a
-   single writer and a private runtime parent. It does not set the kernel search
-   path or load modules. A failed handoff must keep firmware consumers deferred
-   while leaving independent input and recovery available.
+   single writer and a private runtime parent. The handoff helper does not set
+   the kernel search path or load modules; the diagnostic initrd verifies the
+   bound archive digest, extracts onto a private tmpfs, sets the firmware
+   search path and emits a console marker, while loading remains with normal
+   device probing. A failed handoff must keep firmware consumers deferred while
+   leaving independent input and recovery available.
 3. The J313 tree declares SPI HID, SMC, AOP and a PCI Bluetooth function.
    Retain the firmware trackpad click mode unless an actuator exists. Do not
    apply the Neo MT7932 calibration list or require DockChannel for J313 input.

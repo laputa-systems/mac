@@ -38,7 +38,7 @@ EXTRA_SOURCES = [
     {
         "name": "laputa-canonical",
         "repository": "https://github.com/laputa-systems/laputa",
-        "commit": "4b677fcc8f7b46bff1154c05e0dfeb554f1c2cdc",
+        "commit": "37970b47cf68811d7e141a447d254685ad140294",
         "license": "MIT",
         "role": "canonical OS reference (roadmap discovery pin; re-verify against HEAD at M1)",
     },
