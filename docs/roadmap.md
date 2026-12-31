@@ -116,9 +116,10 @@ MAC-1 and how to resume it.
   needed the release-build fixes in
   [#1837](https://github.com/laputa-systems/xsh/pull/1837). Arabic pixel failure is waived by the owner;
   font distribution stays a Laputa follow-up. Verify runtime RELRO
-  independently of load alignment (16 KiB common page size). Qualify
-  the same immutable generation on 4 KiB and on distributed and
-  source-built 16 KiB Aurora with the full session corpus. Follow
+  independently of load alignment (16 KiB common page size). The
+  canonical `d394e9a9` generation ([XTTY matrix](m1-m2.md#experimental-xtty-session))
+  passes 4 KiB and both 16 KiB Aurora kernels with the explicit
+  missing-glyph waiver and the same screenshot hash. Follow
   canonical adoption of native Manganese/Vanadium, Play, View and img.
   Keep BSP and hardware work independent of browser readiness. Do not
   expand AGX, DCP or SMC emulation without a separate decision.
