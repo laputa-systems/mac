@@ -32,8 +32,7 @@ two external items:
    (docs only at `9c6559e`): `src/buildlib/xsh/vm_checkpoint.xsh`, keyed by
    `CheckpointInputs`, returning a `Restored` whose `guest` is a `vm.Guest`,
    configured only through `BUILDLIB_VM_CHECKPOINT_STORE`. A macOS host
-   (`sentry` now, `m1-max` is retired) or Linux (`threadripper` KVM) is
-   needed for the prototype.
+   (`sentry` TCG) or Linux (`threadripper` KVM) is needed for the prototype.
 2. Laputa's `system/qemu.xsh run_test` opt-in and the one-line
    `RESUME`/`RESUMED` freshness handshake in the terminal, XTTY and Workstation
    guest proofs. All eligible desktop proofs run inside `run_test`, so `mac`
@@ -73,7 +72,7 @@ must record or fix that cache state.
 
 ## Host notes
 
-- `m1-max` was retired as a macOS host. `sentry` is the macOS host;
-  `threadripper` is the Linux x86_64 host. Do not run `mac` work on `m1-max`.
+- Use `sentry` for macOS and `threadripper` for Linux x86_64. The owner
+  reserved `m1-max` for other agents.
 - `threadripper` has no remaining output from this thread; the `.work/tmp`
   entries and the dirty checkout there belong to other lanes.
