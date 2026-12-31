@@ -60,6 +60,9 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
 
 ## Current qualification and open work
 
+[Wind-down handoff (2026-12-30)](handoff.md) records the delivered work,
+MAC-1 and how to resume it.
+
 - The unmodified [Darwin TCG experiment](m0-1-trampoline.md) boots
   locked Aurora to PID 1 on both development hosts. AIC timer counts
   are nonzero. The separate Aura handoff reaches Stage 1 payload
