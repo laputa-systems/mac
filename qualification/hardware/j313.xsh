@@ -2,6 +2,25 @@
 enum Format: Str { GenerationV1 = "laputa-generation-1" }
 enum Target: Str { Arm64Musl = "aarch64-linux-musl" }
 type Receipt = {format: Format, target: Target, generation_sha256: Str}
+type InitObservation = {boot_id: Str, receipt_sha256: Str, pid1_exe: Str}
+
+## Verify the protected record without granting access to /proc/1/exe.
+export proc verify_observer(expected: Str) [fs, error] {
+  let proof = p"/run/j313-init.json"
+  for path in [p"/run", proof] {
+    let info = path.metadata()?
+    guard info.uid == 0 and info.mode.bit_and(0o022) == 0 and
+      info.kind == (if path == proof { "file" } else { "dir" }) else { fail "untrusted init observation" }
+  }
+  check_init(proof.read_text()?, p"/proc/sys/kernel/random/boot_id".read_text()?.trim(), expected)?
+}
+
+## Verify the privileged observer's PID 1 finding for this boot and receipt.
+export pure check_init(raw: Str, boot_id: Str, receipt: Str) -> Result[Unit, Error] {
+  let proof = json.decode(raw)?.require_exact(InitObservation)?
+  guard boot_id != "" and proof.boot_id == boot_id and proof.receipt_sha256 == receipt and
+    proof.pid1_exe == "/newroot/usr/bin/xsh" else { fail "wrong boot, receipt or PID 1 interpreter" }
+}
 
 ## Canonical ARM64 generation identity inside the verified receipt.
 export type Generation = {sha256: Str}

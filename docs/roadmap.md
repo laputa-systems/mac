@@ -1,10 +1,11 @@
 # Apple Silicon Laputa — roadmap
 
 J313/T8103 remains Tier 2. M0.2 is accepted within the modeled scope.
-The canonical XTTY matrix passed with the Arabic glyph waiver. Two
-software gates remain before a hardware-only hold can begin. MAC-2
-requires installed ARM64 activation and rollback. MAC-3 requires a
-restricted OxiSH collector. Physical boot and graphics remain unqualified.
+The canonical XTTY matrix passed with the Arabic glyph waiver. The
+restricted OxiSH collector passed an isolated ARM64 SSH rehearsal.
+Pause for canonical installed ARM64 activation and rollback (MAC-2)
+and a refreshed maintained generation for integrated replay (MAC-3).
+Physical boot and graphics remain unqualified.
 
 ## Architecture and boundaries
 
@@ -16,7 +17,7 @@ These immutable revisions are discovery snapshots, not an asserted coherent rele
 
 | Source | Starting revision | Use |
 |---|---|---|
-| [Laputa](https://github.com/laputa-systems/laputa/tree/37970b47cf68811d7e141a447d254685ad140294) | 37970b47cf68811d7e141a447d254685ad140294 | canonical generation/QMP proof |
+| [Laputa](https://github.com/laputa-systems/laputa/tree/da2008572ae499ae26b98cb016296a5a27863647) | da2008572ae499ae26b98cb016296a5a27863647 | canonical generation/QMP proof |
 | [Aura](https://github.com/aurora-silicon/aura/tree/ecbbee14a49d85ec666b3f0e86707a012b05c930) | ecbbee14a49d85ec666b3f0e86707a012b05c930 | boot, proxy |
 | [Aurora Linux](https://github.com/aurora-silicon/linux/tree/7c2a49d8ac1d83b06cc109d49b35351461136626) | 7c2a49d8ac1d83b06cc109d49b35351461136626 | Apple drivers |
 | [Aurora Mesa](https://github.com/aurora-silicon/mesa/tree/23605536fbee3ca36c306a9ccc1a4a3029dd099c) | 23605536fbee3ca36c306a9ccc1a4a3029dd099c | AGX, DRM shim |
@@ -166,8 +167,9 @@ regressions and the conditions for resuming MAC-1 through MAC-4.
   profile now includes the canonical OxiSH SSH service, firewall and
   `mesa-aurora` package in Laputa #384 and #387; the guest seeds state,
   reports health and confirms a host activation upgrade in QEMU. The
-  transition from diagnostic chroot to an installed root, the OxiSH
-  collector forced-command/PTY restriction, APFS free-space discovery,
+  [restricted collector](j313.md#isolated-collector-regression) uses
+  ssh-build #68 and Laputa #403. Requalifying the maintained image,
+  the transition from diagnostic chroot to an installed root, APFS free-space discovery,
   disposable guest installation, recovery and native boot policy remain
   open. Retain all input, audio safety and physical testing gates above.
 - Hosted amd64 and arm64 Linux run the emulators, qualify bootloader

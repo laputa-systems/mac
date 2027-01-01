@@ -1,5 +1,14 @@
 use qualification.hardware.j313
 
+test init_observation_is_bound_to_this_boot_and_receipt [error] {
+  let receipt = b"receipt".sha256().hex()
+  let proof = {boot_id: "boot", receipt_sha256: receipt, pid1_exe: "/newroot/usr/bin/xsh"}
+  j313.check_init(json.encode(proof)?, "boot", receipt)?
+  for bad in [{...proof, boot_id: "old"}, {...proof, receipt_sha256: "changed"}, {...proof, pid1_exe: "/xsh"}] {
+    assert j313.check_init(json.encode(bad)?, "boot", receipt) is Err(_)
+  }
+}
+
 test j313_auxv_rejects_malformed_or_ambiguous_pages [error] {
   let pages = bytes.concat([bytes.pack_le(6, 8)?, bytes.pack_le(16384, 8)?])
   let end = bytes.concat([bytes.pack_le(0, 8)?, bytes.pack_le(0, 8)?])

@@ -20,19 +20,27 @@ The [backlog](../TODO.md) owns open work in this repository.
 
 ## Resume conditions
 
-1. **MAC-2** depends on Laputa. Both the pinned `37970b47` and
-   [fc53169b](https://github.com/laputa-systems/laputa/blob/fc53169b/docs/INSTALLER.md#L377-L379)
-   install a bare ARM64 kernel that always selects `LAPUTA_ROOT`.
+1. **MAC-2** depends on Laputa. The [pinned installer](https://github.com/laputa-systems/laputa/blob/da200857/docs/INSTALLER.md#L377-L379)
+   installs a bare ARM64 kernel that always selects `LAPUTA_ROOT`.
    Wait for a qualified slot-aware ARM64 loader and guest activation.
    Then use the same disposable installed disk for cold boot, healthy
    update, withheld confirmation and recovery. Verify the selected
    receipt, PID 1, immutable root, persistent state and boot serial
-   after each restart.
-2. **MAC-3** depends on the packaged server. Laputa pins
-   [ssh-build 14ef69a2](https://github.com/laputa-systems/ssh-build/blob/14ef69a2/README.md#L172-L195).
-   Login mode rejects key options and allows shell, PTY, client exec
-   and SFTP. It already denies forwarding. A running service and
-   client-side `-T` cannot establish collector confinement.
+   after each restart. The independent review found a shared-state
+   constraint. Each forced command embeds its slot's receipt. The
+   diagnostic state check refuses any different accounts file. Bind
+   policy to the selected trusted slot before starting the listener
+   and verify the same dedicated key on both upgrade and rollback.
+   Never replace a mismatched key from untrusted state.
+2. **MAC-3** needs a new trusted ARM64 `qemu-maintained-xtty` bundle.
+   [ssh-build #68](https://github.com/laputa-systems/ssh-build/pull/68)
+   released the restricted server at `561ab1dd`. [Laputa #403](https://github.com/laputa-systems/laputa/pull/403)
+   pinned both Linux archives and provisions one non-admin key. The
+   pre-change manifest `1eea4ec5` cannot satisfy the new binary checks.
+   The canonical plan on sentry selected 44 cold package builds. The
+   automatic generation publisher covers serial only. Consume the
+   maintained bundle from Laputa, verify its manifest independently,
+   update the staging pins and repeat the integrated SSH rehearsal.
 3. **MAC-4** requires both software gates and an authorized J313.
    Follow the [native ledger](j313.md) in order. Leave speakers muted.
    Keep APFS discovery, native provisioning and recovery unqualified.
@@ -42,6 +50,19 @@ The [backlog](../TODO.md) owns open work in this repository.
    emulation out of the wind-down.
 
 ## Local regression evidence
+
+The [isolated collector regression](j313.md#isolated-collector-regression)
+passed on the 16 KiB Aurora guest. Real OxiSH sessions returned an exact
+fixture report as UID 1000. A wrong host pin, foreign key, modified
+command or digest, shell request and writable observer record failed.
+The native collector refused the virtual board. The fork tests cover
+PTY, SFTP, environment, agent, X11 and both TCP forwarding directions.
+The old server rejected the restricted record at startup.
+
+Separately, the legacy XTTY control refused a foreign state disk,
+seeded and reused same-disk XFS, rejected a changed collector record
+and stayed up after tether verification. No maintained-image SSH,
+installed rollback or physical board result follows from either test.
 
 At `f456e0a`, the five focused test files passed ten cases. QEMU
 passed the four firmware cases and refused optional module signatures
@@ -58,7 +79,8 @@ in `legacy-816a934c/` and the new disk, initrd and serial logs in
 See the local `README.md` for the parameterized replay in `final/`.
 Check `sha256sum -c ../legacy.sha256` inside the legacy directory and
 `sha256sum -c SHA256SUMS` inside each replay directory.
-The legacy lock predates #33. Use the current lock in `bsp/` when
+The saved locks are historical. Copy the BSP inputs privately and
+replace `sources.lock` and `experimental.sha256` from this checkout when
 [staging the maintained and previous bundles](m1-m2.md#m2-inst-016--immutable-generation-staging-and-rollback).
 Obtain those bundles from their trusted producer and verify both
 manifest digests before [building and testing](m1-m2.md#assemble-the-integrated-diagnostic-candidate).

@@ -9,7 +9,7 @@ use system.activation
 type Report = {board: Str, at_pagesz: Int, receipt_sha256: Str, generation_sha256: Str, root_readonly: Bool, sig_enforce: Str,
   pid1_exe: Str, scanner_pid: Int}
 type DiagArtifacts = {image: Str, initrd: Str, uboot: Str, dtb: Str, disk: Str, boot_json: Str}
-type DiagManifest = {format: Str, generation_id: Str, receipt_sha256: Str, boot_json_sha256: Str,
+type DiagManifest = {format: Str, generation_id: Str, receipt_sha256: Str, boot_json_sha256: Str, accounts_sha256: Str,
   artifacts: DiagArtifacts, firmware: handoff.Binding}
 type Refusal = {expected_sha256: Str, rejected_sha256: Str}
 type ServiceHealth = {name: Str, state: Str}
@@ -43,7 +43,7 @@ cli main(bundle: Path, payload: Path, seed: Path, negative = false, firmware_neg
   let lock = admission.acquire()?
   guard !negative or !firmware_negative else { fail "select only one negative case" }
   let manifest = json.read(bundle / "diag-manifest.json")?.require(DiagManifest)?
-  guard manifest.format == "laputa-j313-diagnostic-1" else { fail "wrong diagnostic manifest" }
+  guard manifest.format == "laputa-j313-diagnostic-2" else { fail "wrong diagnostic manifest" }
   handoff.verify_bundle(bundle, manifest.firmware)
   let boot_raw = (bundle / "boot.json").read_bytes()?
   guard boot_raw.sha256().hex() == manifest.boot_json_sha256 and manifest.artifacts.boot_json == manifest.boot_json_sha256 and
@@ -156,7 +156,8 @@ cli main(bundle: Path, payload: Path, seed: Path, negative = false, firmware_neg
     guard oxish.len() == 1 and oxish[0].state == "running" and
         firewall.len() == 1 and firewall[0].state == "running" else { fail "maintained services are not running" }
     guard rx"^[0-9a-f]{64}$".matches(summary.host_key_sha256) and
-        rx"^[0-9a-f]{64}$".matches(summary.accounts_sha256) and summary.boot_markers == 1 else {
+        rx"^[0-9a-f]{64}$".matches(summary.accounts_sha256) and
+        summary.accounts_sha256 == manifest.accounts_sha256 and summary.boot_markers == 1 else {
       fail "maintained state evidence is incomplete"
     }
     let services: List[activation.ServiceHealth] = [activation.ServiceHealth(name: service.name, state: service.state) for service in health.services]
@@ -176,6 +177,18 @@ cli main(bundle: Path, payload: Path, seed: Path, negative = false, firmware_neg
         confirmed.last_operation == "confirmed" else { fail "unexpected confirmed upgrade" }
     guard hash.digest_file(disk, "sha256")?.hex() == before else { fail "diagnostic disk changed" }
     guard hash.digest_file(writable, "sha256")?.hex() != before else { fail "diagnostic state was not written" }
+    let changed = work / "changed-collector"
+    changed.mkdir()
+    let root = changed / "root"
+    archive.extract(bundle / "initrd", root, .Cpio, links: .Refuse)
+    (root / "collector.accounts").write("unrelated\n")
+    let altered = changed / "initrd"
+    archive.create(altered, root, [p"."], .Cpio)
+    let refusal = aurora.boot_failure(changed, image, altered, "panic=1 module.sig_enforce=1 laputa.tether=1",
+      "LAPUTA_STATE_FAILED collector account differs from this boot", drives: boot_drives)?
+    guard "LAPUTA_STATE_READY" not in refusal and "LAPUTA_J313_INIT_VERIFIED" not in refusal else {
+      fail "started with unrelated collector state"
+    }
     print f"PASS diagnostic boot receipt={report.receipt_sha256} scanner={report.scanner_pid} oxish={summary.host_key_sha256[..12]} markers={summary.boot_markers} upgrade={confirmed.current.id}"
   }
 }

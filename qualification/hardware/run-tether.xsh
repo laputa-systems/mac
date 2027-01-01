@@ -35,13 +35,13 @@ cli main(donor: Path, bundle: Path, manifest_sha256: Str, proxy: Path, uart: Pat
     let python = process.which("python3")?.display()
     let loader = process.command_argv(python, [python, "-I", "-u", script, image, dtb,
       initrd, "--compression", "none", "--tty", uart, "--u-boot", uboot,
-      "-b", "console=ttySAC0,1500000 loglevel=7 ro module.sig_enforce=1"], env: {M1N1DEVICE: proxy},
+      "-b", "console=ttySAC0,1500000 loglevel=7 ro module.sig_enforce=1 laputa.tether=1"], env: {M1N1DEVICE: proxy},
       env_clear: true, stdin: p"/dev/null", stdout: log, stderr: capture / "proxy.log")
     let probe = process.command_argv("ssh", ["ssh", "-F", "/dev/null", "-T", "-n", "-B", "j313",
       "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-o", "StrictHostKeyChecking=yes",
       "-o", "GlobalKnownHostsFile=/dev/null", "-o", f"UserKnownHostsFile={known_hosts}", "-i", identity_key,
-      "-o", "ConnectTimeout=5", "-o", "ConnectionAttempts=30", "laputa@192.0.2.2",
-      f"/usr/bin/xsh /usr/lib/laputa/qualification/run-j313.xsh -- {receipt}"], timeout: 45s)
+      "-o", "ConnectTimeout=5", "-o", "ConnectionAttempts=30", f"{boot_record.collector_user}@192.0.2.2",
+      boot_record.collector_command(receipt)?], timeout: 45s)
     tether.observe(loader, probe, log, identity, 120000)
     print f"observed j313 receipt={receipt} serial={log}"
   }

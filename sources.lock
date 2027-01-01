@@ -790,9 +790,9 @@
     {
       "name": "laputa-canonical",
       "repository": "https://github.com/laputa-systems/laputa",
-      "commit": "37970b47cf68811d7e141a447d254685ad140294",
-      "source_url": "https://codeload.github.com/laputa-systems/laputa/tar.gz/37970b47cf68811d7e141a447d254685ad140294",
-      "source_sha256": "5e015bdacbe9d082da5e07ef57bc72fc00930ede8061e29615d20f63d2cbf311",
+      "commit": "da2008572ae499ae26b98cb016296a5a27863647",
+      "source_url": "https://codeload.github.com/laputa-systems/laputa/tar.gz/da2008572ae499ae26b98cb016296a5a27863647",
+      "source_sha256": "db07db2a5e808c14867e3c46a2bb235be08f34ed2e3f7e7282e8725c91279efd",
       "source_verified": true,
       "license": "MIT",
       "role": "canonical OS reference (roadmap discovery pin; re-verify against HEAD at M1)",

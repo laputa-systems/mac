@@ -250,6 +250,14 @@ proc observe(receipt: Str) {
     let raw = p"/newroot/var/lib/laputa/generation.json".read_bytes()?
     guard raw.sha256().hex() == receipt else { fail "running generation receipt changed" }
     let generation = json.decode(raw as Str)?.require(Receipt)?
+    if "laputa.tether=1" in p"/proc/cmdline".read_text()?.fields() {
+      let boot_id = p"/proc/sys/kernel/random/boot_id".read_text()?.trim()
+      let proof = p"/newroot/run/j313-init.json"
+      proof.write_atomic(json.encode({boot_id, receipt_sha256: receipt, pid1_exe: interpreter.display()})?)
+      proof.chmod(0o644)
+      console.write("LAPUTA_J313_INIT_VERIFIED\n")
+      return
+    }
     if "LAPUTA_DIAGNOSTIC_HEALTH=1" in p"/proc/cmdline".read_text()?.fields() {
       let summary = diagnostic_health(generation.generation_sha256)?
       console.write(f"LAPUTA_DIAGNOSTIC_HEALTH {summary}\n")
@@ -271,6 +279,10 @@ if process.current_pid()? == 1 {
 } else {
   guard args.len() == 2 and args[0] == "observe" and process.parent_pid()? == 1 and
       p"/proc/self/exe".readlink()? == p"/xsh" else { exit 1 }
-  if let Err(err) = observe(args[1]) { console.write(f"DIAGNOSTIC_FAILED {err.message}\n") }
+  if let Err(err) = observe(args[1]) {
+    console.write(f"DIAGNOSTIC_FAILED {err.message}\n")
+  } else if "laputa.tether=1" in p"/proc/cmdline".read_text()?.fields() {
+    exit 0
+  }
   linux.poweroff()
 }

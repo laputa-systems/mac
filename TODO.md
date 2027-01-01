@@ -19,29 +19,29 @@ owns direction and milestone sequencing; this file owns bounded work.
 
 - **Area:** J313 qualification
 - **Where:** qualification/hardware/diagnostic-init.xsh, qualification/virtual/run-diagnostic.xsh, qualification/virtual/run-state.xsh, docs/m1-m2.md
-- **Problem:** The diagnostic root is a chroot. Host activation and the separate XFS test cannot establish installed rollback. Laputa fc53169b docs/INSTALLER.md limits activation to x86_64. Its bare BOOTAA64.EFI selects only LAPUTA_ROOT.
+- **Problem:** The diagnostic root is a chroot. Host activation and the separate XFS test cannot establish installed rollback. Laputa da200857 docs/INSTALLER.md limits activation to x86_64. Its bare BOOTAA64.EFI selects only LAPUTA_ROOT.
 - **Recommendation:** Consume the qualified Laputa ARM64 installed loader and activation path. Bind both root slots, ESP and state to one disposable disk. Keep the diagnostic observer out of the installed boot.
-- **Acceptance:** Cold boot the installed disk and attest PID 1, immutable root and state device. Confirm a healthy update from the guest. Withhold confirmation on another update and prove automatic rollback, retained state and unchanged source images. Refuse a foreign state partition and wrong receipt.
+- **Acceptance:** Cold boot the installed disk and attest PID 1, immutable root and state device. Confirm a healthy update from the guest. Withhold confirmation on another update and prove automatic rollback, retained state and unchanged source images. Refuse a foreign state partition and wrong receipt. Bind the dedicated collector key to the active slot receipt before SSH starts on upgrade and fallback. Refuse the inactive receipt without resetting state.
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** external: Laputa ARM64 installed generation selection and activation qualified on two slots
 
-### MAC-3 · P2 · Restrict the tether identity to the J313 collector
+### MAC-3 · P2 · Requalify the restricted collector on the maintained ARM64 generation
 
 - **Area:** J313 qualification
-- **Where:** qualification/hardware/first-boot.document, run-tether.xsh, run-j313.xsh, docs/j313.md
-- **Problem:** The fixture seeds probe over DHCP. The tether requests laputa at a fixed address. Laputa pins ssh-build 14ef69a2 whose login mode accepts shell, exec, PTY and SFTP. A client flag cannot constrain a dedicated key on the server.
-- **Recommendation:** Use a qualified OxiSH forced command with a fixed receipt and no shell interpretation. Provision one matching dedicated account and public key offline, pin the host key, and prove PID 1 visibility and the isolated link. Keep fixture credentials separate.
+- **Where:** qualification/installer/run-generation.xsh, qualification/hardware/collector.xsh, qualification/virtual/run-collector.xsh, docs/j313.md
+- **Problem:** The restricted OxiSH release passed real SSH in an isolated ARM64 guest. The maintained manifest 1eea4ec5 predates the server restriction and fails the new binary identity gate. No replacement maintained bundle was available.
+- **Recommendation:** Consume the qualified Laputa ARM64 maintained and fallback bundles. Verify and update the staging pins. Build with a fresh dedicated public key, replay the state and health controls and repeat the SSH contract on the unmodified maintained generation with an independently pinned host key. Coordinate receipt-specific command selection on persistent state with MAC-2. The current strict comparison refuses a slot change.
 - **Acceptance:** A real SSH session returns the exact observation. Reject a different key, command or digest, shell, PTY, SFTP, agent, X11 and both directions of port forwarding. Confirm no side effects and reject a changed host key.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** external: Laputa ships a qualified OxiSH collector restriction
+- **Blocked by:** external: qualified Laputa ARM64 qemu-maintained-xtty bundle carrying ssh-build 561ab1dd and trusted fallback manifest
 
 ### MAC-4 · P2 · Qualify an external J313 boot and recovery with the restricted collector
 
 - **Area:** J313 qualification
 - **Where:** docs/j313.md, qualification/hardware/run-tether.xsh, qualification/hardware/diagnostic-init.xsh
-- **Problem:** The diagnostic observer powers off the guest after serial collection. The default probe searches VirtIO partitions. Neither the modeled board nor the desktop captures demonstrate J313 hardware or external recovery.
+- **Problem:** Tether mode now leaves the diagnostic guest running after PID 1 verification. The default root probe still searches VirtIO partitions. Neither the isolated SSH fixture nor the modeled board demonstrates external recovery or native hardware.
 - **Recommendation:** Before connecting hardware, rehearse the installed boot without the poweroff observer, explicit external root selection and isolated networking. Follow the authorized RAM boot and external recovery ledger in order.
 - **Acceptance:** Retain the donor baseline, board identity, hashes, fresh serial and collector evidence, login and confirmed fallback on disposable external media. Record each remaining hardware row separately. Leave internal storage and boot policy untouched.
 - **Fix with:** none

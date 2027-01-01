@@ -2,6 +2,15 @@
 
 type Identity = {generation_sha256: Str, receipt_sha256: Str}
 
+## Unprivileged account used only for the tether observation.
+export const collector_user = "probe"
+
+## The exact SSH exec request shared by the offline provisioner and host.
+export pure collector_command(receipt: Str) -> Result[Str, Error] {
+  guard rx"^[0-9a-f]{64}$".matches(receipt) else { fail "invalid collector receipt" }
+  f"/usr/bin/xsh /usr/lib/laputa/qualification/run-j313.xsh -- {receipt} --observed"
+}
+
 ## Digest-bound boot inputs and generation identity for one RAM boot.
 export type Boot = {image: Str, initrd: Str, uboot: Str, firmware_binding: Str, identity: Identity}
 
