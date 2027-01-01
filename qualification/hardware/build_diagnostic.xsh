@@ -1,6 +1,7 @@
 ##! Assemble the integrated J313 diagnostic candidate from a staged experimental bundle.
 use bsp.firmware.handoff
 use qualification.hardware.boot_record
+use qualification.hardware.collector
 use qualification.hardware.j313
 use system.image
 use system.installed_state
@@ -13,7 +14,7 @@ enum GapStatus: Str {
 type GeneratedArtifact = {package_name: Str}
 type GenerationReceipt = {artifacts: List[GeneratedArtifact]}
 type Gap = {id: Str, status: GapStatus}
-type Manifest = {format: Str, generation_id: Str, receipt_sha256: Str, boot_json_sha256: Str,
+type Manifest = {format: Str, generation_id: Str, receipt_sha256: Str, boot_json_sha256: Str, accounts_sha256: Str,
   artifacts: Artifacts, firmware: handoff.Binding, gaps: List[Gap]}
 type Current = {id: Str}
 type Activation = {current: Current}
@@ -89,10 +90,9 @@ proc stage_state_modules(laputa: Path, root: Path) {
     (laputa / name).copy(to: base / name)
   }
   p"qualification/hardware/prepare-state.xsh".copy(to: root / "prepare-state.xsh")
-  p"qualification/hardware/first-boot.document".copy(to: root / "first-boot.document")
 }
 
-proc stage_initrd(bundle: Path, seed: Path, laputa: Path, receipt_sha256: Str, firmware: handoff.Binding, scratch: Path) -> Result[Path] {
+proc stage_initrd(bundle: Path, seed: Path, laputa: Path, receipt_sha256: Str, firmware: handoff.Binding, access: collector.Provision, scratch: Path) -> Result[Path] {
   let manifest = json.read(seed / "manifest.json")?.require(Seed)?
   guard manifest.arch == "aarch64" else { fail "expected aarch64 seed" }
   let root = scratch / "initrd-root"
@@ -109,6 +109,8 @@ proc stage_initrd(bundle: Path, seed: Path, laputa: Path, receipt_sha256: Str, f
     fp"qualification/hardware/{name}".copy(to: root / f"usr/lib/laputa/qualification/{name}")
   }
   stage_state_modules(laputa, root)
+  (root / "first-boot.document").write(access.document)
+  (root / "collector.accounts").write(access.accounts)
   (root / "xsh").chmod(0o755)
   (root / "init").chmod(0o755)
   (root / "prepare-state.xsh").chmod(0o755)
@@ -224,7 +226,7 @@ proc verify_mesa(image: Path, scratch: Path) {
   }
 }
 
-cli main(bundle: Path, seed: Path, laputa: Path, output: Path, firmware_source = "", firmware_binding = "") {
+cli main(bundle: Path, seed: Path, laputa: Path, output: Path, collector_key: Path, oxish_archive: Path, firmware_source = "", firmware_binding = "") {
   assert boot_record.decode_boot("{\"image\":\"a\",\"initrd\":\"b\",\"uboot\":\"c\",\"firmware_binding\":\"\",\"identity\":{\"generation_sha256\":\"d\",\"receipt_sha256\":\"e\"}}")?.identity.receipt_sha256 == "e"
   assert boot_record.decode_boot("{\"image\":\"a\"}") is Err(_)
   guard !output.exists() else { fail "require fresh diagnostic output" }
@@ -258,9 +260,19 @@ cli main(bundle: Path, seed: Path, laputa: Path, output: Path, firmware_source =
       fail "generation does not include canonical mesa-aurora"
     }
     verify_mesa(diag_root, scratch)
+    let release = scratch / "oxish"
+    collector.unpack(oxish_archive, release)
+    for name in ["oxish-server", "oxish-session", "oxish-keygen"] {
+      let binary = scratch / name
+      debugfs_dump(diag_root, f"/usr/bin/{name}", binary)
+      guard hash.digest_file(binary, "sha256")? == hash.digest_file(release / f"bin/{name}", "sha256")? else {
+        fail f"generation has the wrong {name}"
+      }
+    }
     let firmware = firmware_record(bundle, firmware_source, firmware_binding, scratch, stage)?
     (stage / "firmware-binding.json").write(json.encode(firmware)? + "\n")
-    let initrd = stage_initrd(bundle, seed, laputa, receipt_sha256, firmware, scratch)?
+    let access = collector.provision(collector_key.read_text()?, receipt_sha256)?
+    let initrd = stage_initrd(bundle, seed, laputa, receipt_sha256, firmware, access, scratch)?
     let disk = stage_disk(bundle, laputa, diag_root, initrd, receipt_sha256, scratch)?
     initrd.copy(to: stage / "initrd")
     disk.copy(to: stage / "disk.img")
@@ -273,7 +285,8 @@ cli main(bundle: Path, seed: Path, laputa: Path, output: Path, firmware_source =
     (stage / "boot.json").write(boot_raw)
     let boot_sha256 = hash.digest_file(stage / "boot.json", "sha256")?.hex()
     (stage / "boot.json.sha256").write(boot_sha256 + "\n")
-    let manifest: Manifest = {format: "laputa-j313-diagnostic-1", generation_id: activation.current.id,
+    let manifest: Manifest = {format: "laputa-j313-diagnostic-2", generation_id: activation.current.id,
+      accounts_sha256: bytes.from_text(access.accounts).sha256().hex(),
       receipt_sha256, boot_json_sha256: boot_sha256,
       artifacts: {image: boot.image, initrd: boot.initrd, uboot: boot.uboot,
         dtb: hash.digest_file(stage / "t8103-j313.dtb", "sha256")?.hex(),

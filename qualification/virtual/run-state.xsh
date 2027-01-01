@@ -14,7 +14,7 @@ cli main(bundle: Path, payload: Path, extracted: Path, activation_sha = "50b71b0
   let lock = admission.acquire()?
   let repo = fp"{e"XSH_MODULE_PATH"?}"
   let head = run.text git --no-replace-objects -C $repo rev-parse HEAD
-  guard head.trim() == "37970b47cf68811d7e141a447d254685ad140294" else { fail "wrong Laputa revision" }
+  guard head.trim() == "da2008572ae499ae26b98cb016296a5a27863647" else { fail "wrong Laputa revision" }
   tempdir work {
     guard !("," in work.display()) else { fail "unsupported QEMU drive path" }
     let records = work / "generations"
@@ -50,10 +50,10 @@ cli main(bundle: Path, payload: Path, extracted: Path, activation_sha = "50b71b0
       guard installed_state.state_content(bytes.read_at(volume, 0, 4096)?)? == installed_state.XfsState else { fail "expected XFS" }
     }
     (stage / "sys").mkdir()
-    verified(extracted / "usr/bin/xsh", stage / "xsh", "87a9094a91af7842b44778b131f642a8ca62c9fafe68d96fe4740231b82eee50")
+    verified(extracted / "usr/bin/xsh", stage / "xsh", "714eb4271bfb2939262c75316f604db5a36e6635f1ff29f4bd3d9ad05cec596b")
     p"qualification/virtual/state-init.xsh".copy(to: stage / "init")
     let tarball = work / "laputa.tar"
-    run git --no-replace-objects -C $repo archive 37970b47cf68811d7e141a447d254685ad140294 system/activation.xsh system/installed_state.xsh system/kept_files.xsh system/saved_files.xsh system/first_boot.xsh installer/state_seed.xsh installer/phase.xsh installer/desktop_account.xsh installer/time_zone.xsh > $tarball
+    run git --no-replace-objects -C $repo archive da2008572ae499ae26b98cb016296a5a27863647 system/activation.xsh system/installed_state.xsh system/kept_files.xsh system/saved_files.xsh system/first_boot.xsh installer/state_seed.xsh installer/phase.xsh installer/desktop_account.xsh installer/time_zone.xsh > $tarball
     archive.extract(tarball, stage, .Tar, links: .Refuse)
     (stage / "root").mkdir()
     (stage / "state").mkdir()

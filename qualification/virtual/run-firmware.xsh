@@ -28,6 +28,11 @@ cli main(image: Path, seed: Path, work: Path) {
   let lock = admission.acquire()?
   let catalog_only: handoff.Binding = {catalog_sha256: "", status: .CatalogOnly, vendorfw_sha256: "", binding: ""}
   let catalog = make_initrd(work, "catalog", seed, catalog_only, null)?
+  let optional_dir = work / "optional-signatures"
+  optional_dir.mkdir()
+  let optional = aurora.boot_failure(optional_dir, image, catalog, "panic=1",
+    "DIAGNOSTIC_FAILED module signatures optional")?
+  assert optional.find("LAPUTA_FIRMWARE_") == null
   let dir = work / "catalog"
   dir.mkdir()
   let console = aurora.boot_failure(dir, image, catalog, "panic=1 module.sig_enforce=1", "LAPUTA_FIRMWARE_CATALOG_ONLY")?

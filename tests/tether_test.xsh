@@ -18,9 +18,12 @@ test simulated_tether_requires_boot_and_verified_observation [fs, process, error
     let valid = {...expected, board: "j313", release: "7.4.0-aurora26", at_pagesz: 16384, root_readonly: true, sig_enforce: true}
     let loader = dir / "serial.xsh"
     loader.write("fp\"{args[0]}\".write(args[1])\ntime.sleep(5s)\n")
-    let ready = "LAPUTA TETHER J313\nRun /init as init process"
+    let started = "LAPUTA TETHER J313\nRun /init as init process"
+    let ready = started + "\nLAPUTA_J313_INIT_VERIFIED"
     for sample in [
       {serial: ready, report: valid, ok: true},
+      {serial: started, report: valid, ok: false},
+      {serial: "LAPUTA_J313_INIT_VERIFIED\n" + started, report: valid, ok: false},
       {serial: ready, report: {...valid, board: "j274"}, ok: false},
       {serial: ready, report: {...valid, at_pagesz: 4096}, ok: false},
       {serial: ready, report: {...valid, root_readonly: false}, ok: false},

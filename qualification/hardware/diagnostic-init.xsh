@@ -128,28 +128,23 @@ proc stage_firmware() {
   }
 }
 
-proc state_device() -> Result[Path] {
-  var found = []
-  for entry in fs.children(p"/sys/class/block")? {
-    let uevent = fp"{entry.path}/uevent"
-    if uevent.exists() and "PARTNAME=LAPUTA_STATE" in uevent.read_lines()? {
-      found += [fp"/dev/{entry.name}"]
-    }
-  }
-  guard found.len() == 1 else { fail f"expected one LAPUTA_STATE partition, found {found.len()}" }
-  Ok(found[0])
-}
-
 proc prepare_state() {
-  let device = state_device()?
-  let mount_point = p"/state"
-  mount_point.mkdir()
-  linux.mount(device.bytes(), mount_point, fstype: "xfs", options: ["nosuid", "nodev"])
   let status = process.run(process.command_argv("/xsh", ["/xsh", "/prepare-state.xsh", "--", "/newroot", "/state"],
     env: {XSH_MODULE_PATH: "/usr/lib/laputa-state"}))?
-  linux.umount(mount_point)
-  mount_point.remove()
   guard status.ok else { fail "state preparation failed" }
+}
+
+enum SignaturePolicy: Str { Enforced = "Y", Optional = "N" }
+
+proc signature_policy() -> Result[SignaturePolicy] {
+  let raw = p"/sys/module/module/parameters/sig_enforce".read_text()?.trim()
+  let policy = match raw {
+    "Y" => Enforced
+    "N" => Optional
+    else => { fail f"unknown signature policy {raw}" }
+  }
+  guard policy == .Enforced else { fail "module signatures optional" }
+  policy
 }
 
 proc start() {
@@ -159,9 +154,7 @@ proc start() {
   linux.mount(b"proc", p"/proc", fstype: "proc")
   linux.mount(b"sysfs", p"/sys", fstype: "sysfs")
   linux.mount(b"devtmpfs", p"/dev", fstype: "devtmpfs")
-  let enforce = p"/sys/module/module/parameters/sig_enforce"
-  if enforce.exists() { enforce.write("1\n") }
-  guard !enforce.exists() or enforce.read_text()?.trim() == "Y" else { fail "module signatures optional" }
+  let _ = signature_policy()?
   stage_firmware()
   for file in p"/plan".read_lines()? { linux.insmod(fp"/mods/{file}") }
   let receipt_path = p"/receipt.sha256"
@@ -257,13 +250,21 @@ proc observe(receipt: Str) {
     let raw = p"/newroot/var/lib/laputa/generation.json".read_bytes()?
     guard raw.sha256().hex() == receipt else { fail "running generation receipt changed" }
     let generation = json.decode(raw as Str)?.require(Receipt)?
+    if "laputa.tether=1" in p"/proc/cmdline".read_text()?.fields() {
+      let boot_id = p"/proc/sys/kernel/random/boot_id".read_text()?.trim()
+      let proof = p"/newroot/run/j313-init.json"
+      proof.write_atomic(json.encode({boot_id, receipt_sha256: receipt, pid1_exe: interpreter.display()})?)
+      proof.chmod(0o644)
+      console.write("LAPUTA_J313_INIT_VERIFIED\n")
+      return
+    }
     if "LAPUTA_DIAGNOSTIC_HEALTH=1" in p"/proc/cmdline".read_text()?.fields() {
       let summary = diagnostic_health(generation.generation_sha256)?
       console.write(f"LAPUTA_DIAGNOSTIC_HEALTH {summary}\n")
     }
     let report = json.encode({board: "j313-diagnostic", at_pagesz: page_size()?, receipt_sha256: receipt,
       generation_sha256: generation.generation_sha256,
-      root_readonly: true, sig_enforce: "Y", pid1_exe: interpreter.display(), scanner_pid: pid})?
+      root_readonly: true, sig_enforce: signature_policy()?, pid1_exe: interpreter.display(), scanner_pid: pid})?
     console.write(f"XSH {report} END\n")
     return
   }
@@ -278,6 +279,10 @@ if process.current_pid()? == 1 {
 } else {
   guard args.len() == 2 and args[0] == "observe" and process.parent_pid()? == 1 and
       p"/proc/self/exe".readlink()? == p"/xsh" else { exit 1 }
-  if let Err(err) = observe(args[1]) { console.write(f"DIAGNOSTIC_FAILED {err.message}\n") }
+  if let Err(err) = observe(args[1]) {
+    console.write(f"DIAGNOSTIC_FAILED {err.message}\n")
+  } else if "laputa.tether=1" in p"/proc/cmdline".read_text()?.fields() {
+    exit 0
+  }
   linux.poweroff()
 }

@@ -19,7 +19,8 @@ export proc observe(loader: Command, probe: Command, log: Path, expected: Identi
     let data = log.read_bytes()?
     guard data.find(b"Kernel panic") == null else { fail "guest panic" }
     guard let board = data.find(b"LAPUTA TETHER J313") else { continue }
-    break when data[board..].find(b"Run /init as init process") != null
+    guard let init = data[board..].find(b"Run /init as init process") else { continue }
+    break when data[board + init..].find(b"LAPUTA_J313_INIT_VERIFIED") != null
   }
   let result = process.capture(probe, max_output: 65536)?
   guard result.status.ok else { fail "collector failed" }
