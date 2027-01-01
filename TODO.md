@@ -1,5 +1,5 @@
 Prefix: MAC
-Next: 2
+Next: 5
 
 Open work for the Apple Silicon Laputa qualification. [Roadmap](docs/roadmap.md)
 owns direction and milestone sequencing; this file owns bounded work.
@@ -14,3 +14,36 @@ owns direction and milestone sequencing; this file owns bounded work.
 - **Fix with:** none
 - **Effort:** M
 - **Blocked by:** external: Buildlib shared checkpoint interface, external: Laputa run_test checkpoint opt-in
+
+### MAC-2 · P2 · Boot and recover installed ARM64 generations on one disk
+
+- **Area:** J313 qualification
+- **Where:** qualification/hardware/diagnostic-init.xsh, qualification/virtual/run-diagnostic.xsh, qualification/virtual/run-state.xsh, docs/m1-m2.md
+- **Problem:** The diagnostic root is a chroot. Host activation and the separate XFS test cannot establish installed rollback. Laputa fc53169b docs/INSTALLER.md limits activation to x86_64. Its bare BOOTAA64.EFI selects only LAPUTA_ROOT.
+- **Recommendation:** Consume the qualified Laputa ARM64 installed loader and activation path. Bind both root slots, ESP and state to one disposable disk. Keep the diagnostic observer out of the installed boot.
+- **Acceptance:** Cold boot the installed disk and attest PID 1, immutable root and state device. Confirm a healthy update from the guest. Withhold confirmation on another update and prove automatic rollback, retained state and unchanged source images. Refuse a foreign state partition and wrong receipt.
+- **Fix with:** none
+- **Effort:** M
+- **Blocked by:** external: Laputa ARM64 installed generation selection and activation qualified on two slots
+
+### MAC-3 · P2 · Restrict the tether identity to the J313 collector
+
+- **Area:** J313 qualification
+- **Where:** qualification/hardware/first-boot.document, run-tether.xsh, run-j313.xsh, docs/j313.md
+- **Problem:** The fixture seeds probe over DHCP. The tether requests laputa at a fixed address. Laputa pins ssh-build 14ef69a2 whose login mode accepts shell, exec, PTY and SFTP. A client flag cannot constrain a dedicated key on the server.
+- **Recommendation:** Use a qualified OxiSH forced command with a fixed receipt and no shell interpretation. Provision one matching dedicated account and public key offline, pin the host key, and prove PID 1 visibility and the isolated link. Keep fixture credentials separate.
+- **Acceptance:** A real SSH session returns the exact observation. Reject a different key, command or digest, shell, PTY, SFTP, agent, X11 and both directions of port forwarding. Confirm no side effects and reject a changed host key.
+- **Fix with:** none
+- **Effort:** M
+- **Blocked by:** external: Laputa ships a qualified OxiSH collector restriction
+
+### MAC-4 · P2 · Qualify an external J313 boot and recovery with the restricted collector
+
+- **Area:** J313 qualification
+- **Where:** docs/j313.md, qualification/hardware/run-tether.xsh, qualification/hardware/diagnostic-init.xsh
+- **Problem:** The diagnostic observer powers off the guest after serial collection. The default probe searches VirtIO partitions. Neither the modeled board nor the desktop captures demonstrate J313 hardware or external recovery.
+- **Recommendation:** Before connecting hardware, rehearse the installed boot without the poweroff observer, explicit external root selection and isolated networking. Follow the authorized RAM boot and external recovery ledger in order.
+- **Acceptance:** Retain the donor baseline, board identity, hashes, fresh serial and collector evidence, login and confirmed fallback on disposable external media. Record each remaining hardware row separately. Leave internal storage and boot policy untouched.
+- **Fix with:** none
+- **Effort:** L
+- **Blocked by:** MAC-2, MAC-3, hardware: J313 with an independently authorized development boot path and external recovery media

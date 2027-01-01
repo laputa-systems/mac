@@ -1,10 +1,73 @@
-# Wind-down handoff (2026-12-30)
+# J313 readiness handoff (2027-01-01)
+
+Keep the Tier 2 campaign paused at the software gates. No physical
+installation, internal disk change or boot-policy change is authorized.
+The [backlog](../TODO.md) owns open work in this repository.
+
+## Evidence at main `713bd60`
+
+- [#32](https://github.com/laputa-systems/mac/pull/32) qualified the
+  [XTTY matrix](m1-m2.md#experimental-xtty-session) on generic 4 KiB
+  Linux and both 16 KiB Aurora builds. All captures matched. The
+  missing Arabic glyphs remain waived under LAP-230.
+- [#33](https://github.com/laputa-systems/mac/pull/33) integrated
+  `qemu-maintained-xtty`, Mesa, networking, OxiSH, firewall, firmware
+  checks and XFS state. The guest reported health. The host confirmed
+  the upgrade. The four-boot rollback test selected roots on the host
+  and used a separate state drive. The [qualification](https://github.com/laputa-systems/mac/actions/runs/52880323925)
+  and [fleet](https://github.com/laputa-systems/mac/actions/runs/52880323891)
+  checks passed on that merge.
+
+## Resume conditions
+
+1. **MAC-2** depends on Laputa. Both the pinned `37970b47` and
+   [fc53169b](https://github.com/laputa-systems/laputa/blob/fc53169b/docs/INSTALLER.md#L377-L379)
+   install a bare ARM64 kernel that always selects `LAPUTA_ROOT`.
+   Wait for a qualified slot-aware ARM64 loader and guest activation.
+   Then use the same disposable installed disk for cold boot, healthy
+   update, withheld confirmation and recovery. Verify the selected
+   receipt, PID 1, immutable root, persistent state and boot serial
+   after each restart.
+2. **MAC-3** depends on the packaged server. Laputa pins
+   [ssh-build 14ef69a2](https://github.com/laputa-systems/ssh-build/blob/14ef69a2/README.md#L172-L195).
+   Login mode rejects key options and allows shell, PTY, client exec
+   and SFTP. It already denies forwarding. A running service and
+   client-side `-T` cannot establish collector confinement.
+3. **MAC-4** requires both software gates and an authorized J313.
+   Follow the [native ledger](j313.md) in order. Leave speakers muted.
+   Keep APFS discovery, native provisioning and recovery unqualified.
+4. **MAC-1** stays optional and upstream-dependent. Keep cold boots.
+   Consume qualified Laputa desktop, installer and Buildlib changes
+   through their existing interfaces. Leave Chromium and speculative
+   emulation out of the wind-down.
+
+## Local regression evidence
+
+At `f456e0a`, the five focused test files passed ten cases. QEMU
+passed the four firmware cases and refused optional module signatures
+before staging. On the earlier XTTY fixture, QEMU refused state on a
+different disk, then seeded and mounted same-disk XFS and reported
+16 KiB pages, read-only ext4, PID 1, scanner and live signature policy.
+This replay used Laputa `1f5de6e8`. Its state modules match the pin.
+The maintained bundle was unavailable for a fresh integrated replay.
+
+On Threadripper, `~/.local/share/mac/j313/713bd60/` holds the twelve
+verified BSP inputs in `bsp/`, the older synthetic-firmware fixture
+in `legacy-816a934c/` and the new disk, initrd and serial logs in
+`replay/`. Check `sha256sum -c ../legacy.sha256` inside the legacy
+directory and `sha256sum -c SHA256SUMS` inside the replay directory.
+The legacy lock predates #33. Use the current lock in `bsp/` when
+[staging the maintained and previous bundles](m1-m2.md#m2-inst-016--immutable-generation-staging-and-rollback).
+Obtain those bundles from their trusted producer and verify both
+manifest digests before [building and testing](m1-m2.md#assemble-the-integrated-diagnostic-candidate).
+
+## Checkpoint history (2026-12-30)
 
 The owner directed a final wind-down at 23:15Z on 2026-12-30. This file records
 what this thread delivered, what remains and how to resume it without the
 thread's context.
 
-## State at wind-down
+### State at the checkpoint review
 
 - `main` at `0bd8a34` (`Merge pull request #30 from
   laputa-systems/docs/checkpoint-vgpu-review`).
@@ -21,9 +84,9 @@ thread's context.
 The worktree `docs/checkpoint-vgpu-review` and its `.work/tmp` scratch are
 retired. The primary checkout on sentry is `main` at `0bd8a34`.
 
-## What remains
+### Checkpoint dependencies
 
-**MAC-1 (P2)** in [TODO.md](../TODO.md) is the open work: adopt Buildlib
+**MAC-1 (P2)** in [TODO.md](../TODO.md) tracks adoption of Buildlib
 checkpoint restore for the eligible virtual desktop runs. It is blocked on
 two external items:
 
@@ -57,7 +120,7 @@ follow-up ticket. Its one input to active work is that host shader and
 pipeline cache state changes apparent boot time, so cold and restored timings
 must record or fix that cache state.
 
-## How to resume
+### How to resume checkpoint work
 
 1. Read [vm-checkpoints.md](vm-checkpoints.md) and MAC-1 in [TODO.md](../TODO.md).
 2. When Buildlib lands `vm_checkpoint.xsh` and Laputa's `run_test` accepts an
@@ -70,7 +133,7 @@ must record or fix that cache state.
    over the upstream Tabphone 45.4x figure or Buildlib's M5 Max probe as a
    `mac` result; neither was measured on these profiles.
 
-## Host notes
+### Host notes from the checkpoint review
 
 - Use `sentry` for macOS and `threadripper` for Linux x86_64. The owner
   reserved `m1-max` for other agents.

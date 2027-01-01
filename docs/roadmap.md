@@ -1,6 +1,10 @@
 # Apple Silicon Laputa — roadmap
 
-Owner direction 2026-12-29. M0.2 is accepted within the modeled scope. Keep the headless-first Tier 2 target of native Laputa Linux on J313/T8103. The next software gate is the canonical ARM64 desktop on both 16 KiB Aurora kernels. Physical M1 boot and graphics remain unqualified.
+J313/T8103 remains Tier 2. M0.2 is accepted within the modeled scope.
+The canonical XTTY matrix passed with the Arabic glyph waiver. Two
+software gates remain before a hardware-only hold can begin. MAC-2
+requires installed ARM64 activation and rollback. MAC-3 requires a
+restricted OxiSH collector. Physical boot and graphics remain unqualified.
 
 ## Architecture and boundaries
 
@@ -36,7 +40,11 @@ Execute a bounded feasibility tranche (initially at most 10 engineering days; no
 6. m1n1/Aura proxy is the physical oracle: [user guide](https://asahilinux.org/docs/sw/m1n1-user-guide/), [tethered boot](https://asahilinux.org/docs/sw/tethered-boot/), [hypervisor](https://asahilinux.org/docs/sw/m1n1-hypervisor/). It runs on the Mac, passes through real hardware, traps/emulates selected operations and traces MMIO/firmware messages over USB. Host can be Linux on any architecture. Use traces to seed deterministic, versioned offline protocol fixtures; replay is a new harness, not an existing complete simulator. Require strict order, bounds, error injection, unknown-op rejection, no hardware claims from replay.
 7. Produce capability matrix with source/evidence, exact test IDs, measured runtime/cost, gaps and next investment decision. Prove candidate on actual hosted ARM64 runner (TCG fallback explicit, not hidden); hardware unavailable is blocked, not failed or passed. M0 can conclude with useful partial BSP coverage. No full SoC rewrite without a separate owner decision.
 
-## Concurrent implementation lanes
+## Historical implementation lanes
+
+These describe ownership during development. Resume only from the
+[backlog](../TODO.md). Leave desktop, browser, installer and checkpoint
+development upstream. Keep Chromium builds and broader SoC modeling paused.
 
 Coordinator owns artifact/receipt schemas, locks, profile interface, dependency graph and integration. One writer per shared module; use usr orchestration/worktrees; small tested merges and independent verifier. Bootstrap shared interfaces once, then parallelize. No mandatory M0 emulator success for other lanes.
 - A: canonical ARM64 workstation. Start from Laputa docs/QEMU.md, system/qemu.xsh, Buildlib vm.xsh, existing qemu-maintained and tinyland/ghostty/browser/audio/venus/workstation profiles. Resolve x86-only Play in canonical graph without weakening existing gates; implement ARM64 workstation equivalent, including 16 KiB kernel test profile, exact generation, xinit, seatd, input, terminal/browser, screenshots, clipboard, keyboard/gestures, audio virtual sinks, restart and privilege denials. Probe KVM/render-node availability; use separate software/TCG fallback labels. Real 16 KiB page size verified at runtime; exercise XSH/crabc/JITs and other consumers.
@@ -60,8 +68,8 @@ Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/,
 
 ## Current qualification and open work
 
-[Wind-down handoff (2026-12-30)](handoff.md) records the delivered work,
-MAC-1 and how to resume it.
+The [readiness handoff](handoff.md) separates merged evidence, local
+regressions and the conditions for resuming MAC-1 through MAC-4.
 
 - The unmodified [Darwin TCG experiment](m0-1-trampoline.md) boots
   locked Aurora to PID 1 on both development hosts. AIC timer counts
@@ -142,8 +150,8 @@ MAC-1 and how to resume it.
   shim and AGX3 compiler. GCC and Clang pass all 3,208 cases on x86_64
   with the scalar channel patch. Retest the unpatched donor with both
   compilers before retiring the patch. The [ARM64 runtime](../bsp/mesa/README.md)
-  opens a GBM-backed GLES context with a test shim. Wayland packaging
-  and rendered AGX pixels remain open.
+  opens a GBM-backed GLES context with a test shim. The maintained root
+  now carries canonical Mesa. Native AGX rendering remains open.
 - [The reims-vgpu protocol review](reims-vgpu-review.md) read the public
   design at `80f07abc2815…` (2026-12-30). It is a macOS-guest virtual
   GPU, not an AGX model, so it changes no part of the Mesa DRM shim,
