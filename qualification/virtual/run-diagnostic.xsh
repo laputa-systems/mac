@@ -107,6 +107,16 @@ cli main(bundle: Path, payload: Path, seed: Path, negative = false, firmware_neg
     guard launch.image.id == manifest.generation_id and launch.boot_serial == boot_serial and launch.failed == null else {
       fail "unexpected upgrade selection"
     }
+    let foreign = work / "foreign-state"
+    foreign.mkdir()
+    let split = ["-drive", f"file={launch.image.disk_file},if=none,id=bare,format=raw,readonly=on",
+      "-device", "virtio-blk-pci,drive=bare", @drives]
+    let rejected = aurora.boot_failure(foreign, image, bundle / "initrd",
+      "panic=1 module.sig_enforce=1 XSH_MODULE_PATH=/ laputa.root=/dev/vda",
+      "LAPUTA_STATE_FAILED no state partition on generation disk", drives: split)?
+    guard rejected.find("LAPUTA_STATE_SEEDED") == null and rejected.find("LAPUTA_STATE_READY") == null else {
+      fail "accepted state from a different disk"
+    }
     let dir = work / "boot"
     dir.mkdir()
     let writable = work / "disk.img"

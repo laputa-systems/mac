@@ -3,7 +3,14 @@
 use installer.state_seed
 use system.installed_state
 
-proc prepare(root: Path, state: Path) [fs, error] {
+proc prepare(root: Path, state: Path) [fs, process, error] {
+  let mounts = [line.fields() for line in p"/proc/self/mountinfo".read_lines()? if line.fields().len() > 4 and line.fields()[4] == root.display()]
+  guard mounts.len() == 1 else { fail "expected one mounted generation root" }
+  let disk = installed_state.installed_disk(p"/sys", mounts[0][2])?
+  guard let device = installed_state.installed_state_device(disk)? else { fail "no state partition on generation disk" }
+  state.mkdir()
+  linux.mount(device.bytes(), state, fstype: "xfs", options: ["nosuid", "nodev"])
+  defer linux.umount(state)
   if ! (state / "format").exists()? {
     (state / "seed").remove()
     for name in installed_state.installed_state_trees {
