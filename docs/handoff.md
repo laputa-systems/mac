@@ -54,8 +54,10 @@ The maintained bundle was unavailable for a fresh integrated replay.
 On Threadripper, `~/.local/share/mac/j313/713bd60/` holds the twelve
 verified BSP inputs in `bsp/`, the older synthetic-firmware fixture
 in `legacy-816a934c/` and the new disk, initrd and serial logs in
-`replay/`. Check `sha256sum -c ../legacy.sha256` inside the legacy
-directory and `sha256sum -c SHA256SUMS` inside the replay directory.
+`replay/`. The final typed signature policy passed the same controls.
+See the local `README.md` for the parameterized replay in `final/`.
+Check `sha256sum -c ../legacy.sha256` inside the legacy directory and
+`sha256sum -c SHA256SUMS` inside each replay directory.
 The legacy lock predates #33. Use the current lock in `bsp/` when
 [staging the maintained and previous bundles](m1-m2.md#m2-inst-016--immutable-generation-staging-and-rollback).
 Obtain those bundles from their trusted producer and verify both

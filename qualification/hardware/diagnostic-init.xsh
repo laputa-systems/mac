@@ -134,9 +134,16 @@ proc prepare_state() {
   guard status.ok else { fail "state preparation failed" }
 }
 
-proc signature_policy() -> Result[Str] {
-  let policy = p"/sys/module/module/parameters/sig_enforce".read_text()?.trim()
-  guard policy == "Y" else { fail "module signatures optional" }
+enum SignaturePolicy: Str { Enforced = "Y", Optional = "N" }
+
+proc signature_policy() -> Result[SignaturePolicy] {
+  let raw = p"/sys/module/module/parameters/sig_enforce".read_text()?.trim()
+  let policy = match raw {
+    "Y" => Enforced
+    "N" => Optional
+    else => { fail f"unknown signature policy {raw}" }
+  }
+  guard policy == .Enforced else { fail "module signatures optional" }
   policy
 }
 
