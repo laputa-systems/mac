@@ -1,11 +1,27 @@
 # Apple Silicon Laputa — roadmap
 
-J313/T8103 remains Tier 2. M0.2 is accepted within the modeled scope.
-The canonical XTTY matrix passed with the Arabic glyph waiver. The
-restricted OxiSH collector passed an isolated ARM64 SSH rehearsal.
-Pause for canonical installed ARM64 activation and rollback (MAC-2)
-and a refreshed maintained generation for integrated replay (MAC-3).
-Physical boot and graphics remain unqualified.
+This file holds the plan and the only handoff. "Resume the roadmap"
+means continue from **Status**. The [backlog](../TODO.md) owns tickets.
+
+## Status
+
+- **State:** paused 2027-01-02 by the owner. The fleet catalog has `mac`
+  as Tier 2, demand-driven. Resume when a fleet consumer needs it or the
+  owner asks. No physical installation, internal disk or boot-policy
+  change is authorized.
+- **Accepted:** `main` at `c315a5d`, with CI green. It covers M0.2, the
+  XTTY matrix and the isolated collector test.
+- **Parked, MAC-2:** Laputa branch `feat/arm64-generations` at `0bda5ec6`.
+  The hang, stall, loader-cut, update and x86_64 proofs have not passed.
+  Retry after merging Laputa `master`, which conflicts in
+  `tests/system/graphics_closure.xsh`.
+- **Parked, MAC-3:** branch `feat/j313-maintained-oxish` at `885822d`.
+  `run-ssh.xsh` has not passed beyond its first boot. Its state reader
+  lacked modules that the last commit adds. Retry needs no upstream change.
+- **Not started:** MAC-1 waits for Buildlib. MAC-4 waits for MAC-2, MAC-3
+  and the owner's choice of J313 and recovery disk.
+- **Next:** finish MAC-3, then MAC-2. First command:
+  `git switch feat/j313-maintained-oxish`, then follow MAC-3.
 
 ## Architecture and boundaries
 
@@ -68,9 +84,6 @@ Canonical test IDs freeze at each epoch; per-case receipt includes exact source 
 Initial layout: docs/roadmap.md, sources.lock (after coherent M0 lock), policy/, bsp/{aura,u-boot,kernel,mesa,firmware}/, devices/j313/, profiles/, installer/, qualification/{virtual,emulated,replay,darwin,hardware}/, fixtures/, build.xsh, CI. Add only as implemented; no empty scaffolding for its own sake.
 
 ## Current qualification and open work
-
-The [readiness handoff](handoff.md) separates merged evidence, local
-regressions and the conditions for resuming MAC-1 through MAC-4.
 
 - The unmodified [Darwin TCG experiment](m0-1-trampoline.md) boots
   locked Aurora to PID 1 on both development hosts. AIC timer counts

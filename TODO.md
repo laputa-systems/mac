@@ -19,23 +19,23 @@ owns direction and milestone sequencing; this file owns bounded work.
 
 - **Area:** J313 qualification
 - **Where:** qualification/hardware/diagnostic-init.xsh, qualification/virtual/run-diagnostic.xsh, qualification/virtual/run-state.xsh, docs/m1-m2.md
-- **Problem:** The diagnostic root is a chroot. Host activation and the separate XFS test cannot establish installed rollback. Laputa da200857 docs/INSTALLER.md limits activation to x86_64. Its bare BOOTAA64.EFI selects only LAPUTA_ROOT.
-- **Recommendation:** Consume the qualified Laputa ARM64 installed loader and activation path. Bind both root slots, ESP and state to one disposable disk. Keep the diagnostic observer out of the installed boot.
+- **Problem:** The diagnostic root is a chroot. Host activation and the separate XFS test cannot establish installed rollback. Laputa da200857 docs/INSTALLER.md limits activation to x86_64. Its bare BOOTAA64.EFI selects only LAPUTA_ROOT. Laputa branch feat/arm64-generations (0bda5ec6) adds the slot-aware loader. Under HVF with edk2 its install proof passes, and so do activation, confirmation, rollback, the fallback power cut and the panic case. A hung kernel does reset, but the PL011 console loses the watchdog message, so the proof now accepts the reset itself. That version of the proof has not finished a run.
+- **Recommendation:** In Laputa, merge master, build qemu-maintained for aarch64 and a second one whose kernel has another release suffix, then run make installer-qemu-test, installer-generation-test with SECOND_BUNDLE, and installer-update-test. On macOS put mkfs.ext4 from e2fsprogs on PATH and point QEMU_SYSTEM_AARCH64 at a prefix whose share/qemu holds edk2-arm-vars.fd, which Homebrew names edk2-aarch64-vars.fd. Run the x86_64 proofs too, then open the Laputa PR for the owner to review. Before native use, establish whether the Apple U-Boot keeps BootNext across a restart, give the BSP kernel the early software watchdog, and add laputa-efi-stub to the XTTY profiles. Then consume the qualified Laputa ARM64 installed loader and activation path. Bind both root slots, ESP and state to one disposable disk. Keep the diagnostic observer out of the installed boot.
 - **Acceptance:** Cold boot the installed disk and attest PID 1, immutable root and state device. Confirm a healthy update from the guest. Withhold confirmation on another update and prove automatic rollback, retained state and unchanged source images. Refuse a foreign state partition and wrong receipt. Bind the dedicated collector key to the active slot receipt before SSH starts on upgrade and fallback. Refuse the inactive receipt without resetting state.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** external: Laputa ARM64 installed generation selection and activation qualified on two slots
+- **Blocked by:** external: Laputa feat/arm64-generations qualified and merged
 
 ### MAC-3 · P2 · Requalify the restricted collector on the maintained ARM64 generation
 
 - **Area:** J313 qualification
 - **Where:** qualification/installer/run-generation.xsh, qualification/hardware/collector.xsh, qualification/virtual/run-collector.xsh, docs/j313.md
-- **Problem:** The restricted OxiSH release passed real SSH in an isolated ARM64 guest. The maintained manifest 1eea4ec5 predates the server restriction and fails the new binary identity gate. No replacement maintained bundle was available.
-- **Recommendation:** Consume the qualified Laputa ARM64 maintained and fallback bundles. Verify and update the staging pins. Build with a fresh dedicated public key, replay the state and health controls and repeat the SSH contract on the unmodified maintained generation with an independently pinned host key. Coordinate receipt-specific command selection on persistent state with MAC-2. The current strict comparison refuses a slot change.
+- **Problem:** The restricted OxiSH release passed real SSH in an isolated ARM64 guest. The maintained manifest 1eea4ec5 predates the server restriction and fails the new binary identity gate. Branch feat/j313-maintained-oxish pins Laputa bd8eece8. Two stagings of its bundles were identical and run-diagnostic passes, tampering included. run-state passes with --disk-sha. Laputa da200857 cannot compose the image, because it refuses the static oxish-0.2.0-3 binary.
+- **Recommendation:** Resume on that branch. The bundles are in ~/.local/share/mac/j313/bd8eece8 and the BSP inputs in ~/.local/share/mac/j313/4df25b4 on Threadripper; run-generation.xsh holds their digests. Stage them and build the diagnostic bundle as docs/m1-m2.md describes, then run run-ssh.xsh until its refusals and repeat pass. On macOS it needs a case-sensitive TMPDIR, because the kernel source has names that differ only in case. Rerun run-state without --disk-sha, with the execute bit kept on the extracted libc and mkfs.xfs, then the XTTY and collector runs. Update the pins in docs/m1-m2.md and docs/j313.md. Build with a fresh dedicated public key, replay the state and health controls and repeat the SSH contract on the unmodified maintained generation with an independently pinned host key. Coordinate receipt-specific command selection on persistent state with MAC-2. The current strict comparison refuses a slot change.
 - **Acceptance:** A real SSH session returns the exact observation. Reject a different key, command or digest, shell, PTY, SFTP, agent, X11 and both directions of port forwarding. Confirm no side effects and reject a changed host key.
 - **Fix with:** none
 - **Effort:** M
-- **Blocked by:** external: qualified Laputa ARM64 qemu-maintained-xtty bundle carrying ssh-build 561ab1dd and trusted fallback manifest
+- **Blocked by:** none
 
 ### MAC-4 · P2 · Qualify an external J313 boot and recovery with the restricted collector
 
