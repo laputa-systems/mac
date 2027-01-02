@@ -84,7 +84,8 @@ export proc boot_failure(dir: Path, image: Path, initrd: Path, cmdline: Str, exp
   console
 }
 
-proc start_guest(dir: Path, image: Path, initrd: Path, cmdline: Str, drives: List[Str], network: List[Str]) -> Result[vm.Guest, Error] {
+## Start a supervised guest. The caller stops it.
+export proc start_guest(dir: Path, image: Path, initrd: Path, cmdline: Str, drives: List[Str], network: List[Str]) -> Result[vm.Guest, Error] {
   let qemu = process.which("qemu-system-aarch64")?
   let argv = [qemu.display(), "-machine", "virt", "-cpu", "max", "-accel", "tcg", "-m", "1024",
     "-nographic", @network, "-no-reboot", @drives, "-kernel", image.display(),

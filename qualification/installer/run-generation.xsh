@@ -9,8 +9,8 @@ use system.installed_activation as installed
 
 const terminal_pin = "4dd5efb23ee9b69699a29beabc3c1ffbbd532d2a4342e7e0a9698779e4799632"
 const kiosk_pin = "07c6a9726e823dba5af00072db6f2331160062a91afcfd1da0f36aa9ca40deea"
-const maintained_pin = "1eea4ec5b3fa5e973db7288e4377c5cefe9d683b23b0309d7f1953b62505c768"
-const previous_pin = "8b99a71c2d261d29e1008b99c109692d854d173a97e78dbce918dbc338c9c191"
+const maintained_pin = "59eccaceaa8bee8e4b9f80ac1caef3e65736193c00f4d64f5fa01dc9fb1ba320"
+const previous_pin = "86bf54323676933f7c7b3c5053eb6446a0545486415b940cdac697cf73b7bfee"
 enum FixtureProfile { Terminal, Kiosk, Maintained, Previous }
 type Generation = {profile: FixtureProfile, generation_sha256: Str, build_plan_sha256: Str}
 error FixtureError = DamagedBsp | ExistingOutput | WrongManifest | DamagedFile | WrongReceipt | WrongFormat | WrongTarget | WrongProfile | WrongPlan

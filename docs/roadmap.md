@@ -17,7 +17,7 @@ These immutable revisions are discovery snapshots, not an asserted coherent rele
 
 | Source | Starting revision | Use |
 |---|---|---|
-| [Laputa](https://github.com/laputa-systems/laputa/tree/da2008572ae499ae26b98cb016296a5a27863647) | da2008572ae499ae26b98cb016296a5a27863647 | canonical generation/QMP proof |
+| [Laputa](https://github.com/laputa-systems/laputa/tree/bd8eece8b0c066e9a0624cdf138f003465d9b165) | bd8eece8b0c066e9a0624cdf138f003465d9b165 | canonical generation/QMP proof |
 | [Aura](https://github.com/aurora-silicon/aura/tree/ecbbee14a49d85ec666b3f0e86707a012b05c930) | ecbbee14a49d85ec666b3f0e86707a012b05c930 | boot, proxy |
 | [Aurora Linux](https://github.com/aurora-silicon/linux/tree/7c2a49d8ac1d83b06cc109d49b35351461136626) | 7c2a49d8ac1d83b06cc109d49b35351461136626 | Apple drivers |
 | [Aurora Mesa](https://github.com/aurora-silicon/mesa/tree/23605536fbee3ca36c306a9ccc1a4a3029dd099c) | 23605536fbee3ca36c306a9ccc1a4a3029dd099c | AGX, DRM shim |

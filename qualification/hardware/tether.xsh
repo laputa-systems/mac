@@ -5,6 +5,13 @@ type Observation = {board: Str, release: Str, at_pagesz: Int, generation_sha256:
 ## Bind the target report to the independently verified generation.
 export type Identity = {generation_sha256: Str, receipt_sha256: Str}
 
+## Client arguments that trust only one pinned host key and one identity file.
+export pure probe_options(known_hosts: Path, identity_key: Path) -> List[Str] {
+  ["-F", "/dev/null", "-T", "-n", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
+    "-o", "StrictHostKeyChecking=yes", "-o", "GlobalKnownHostsFile=/dev/null", "-o", f"UserKnownHostsFile={known_hosts}",
+    "-i", identity_key.display(), "-o", "ConnectTimeout=5", "-o", "ConnectionAttempts=30"]
+}
+
 ## Keep the serial process alive through collection and reap it on every exit.
 export proc observe(loader: Command, probe: Command, log: Path, expected: Identity, limit_ms: Int) -> Result[Unit, Error] {
   guard !log.exists() else { fail "serial capture already exists" }

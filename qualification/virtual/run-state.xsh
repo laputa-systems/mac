@@ -10,11 +10,11 @@ proc verified(source: Path, dest: Path, digest: Str) {
   guard hash.digest_file(dest, "sha256")?.hex() == digest else { fail f"changed {source}" }
 }
 
-cli main(bundle: Path, payload: Path, extracted: Path, activation_sha = "50b71b09f0aad04d5629b0a47ef4df1c4ebed8728249251f31ba26289faa8f21", disk_sha = "") {
+cli main(bundle: Path, payload: Path, extracted: Path, activation_sha = "8891baf2f1e5384a765c102b91d3c96af24ff295d49aae19ac49cfa40eddcf8f", disk_sha = "") {
   let lock = admission.acquire()?
   let repo = fp"{e"XSH_MODULE_PATH"?}"
   let head = run.text git --no-replace-objects -C $repo rev-parse HEAD
-  guard head.trim() == "da2008572ae499ae26b98cb016296a5a27863647" else { fail "wrong Laputa revision" }
+  guard head.trim() == "bd8eece8b0c066e9a0624cdf138f003465d9b165" else { fail "wrong Laputa revision" }
   tempdir work {
     guard !("," in work.display()) else { fail "unsupported QEMU drive path" }
     let records = work / "generations"
@@ -53,7 +53,7 @@ cli main(bundle: Path, payload: Path, extracted: Path, activation_sha = "50b71b0
     verified(extracted / "usr/bin/xsh", stage / "xsh", "714eb4271bfb2939262c75316f604db5a36e6635f1ff29f4bd3d9ad05cec596b")
     p"qualification/virtual/state-init.xsh".copy(to: stage / "init")
     let tarball = work / "laputa.tar"
-    run git --no-replace-objects -C $repo archive da2008572ae499ae26b98cb016296a5a27863647 system/activation.xsh system/installed_state.xsh system/kept_files.xsh system/saved_files.xsh system/first_boot.xsh installer/state_seed.xsh installer/phase.xsh installer/desktop_account.xsh installer/time_zone.xsh > $tarball
+    run git --no-replace-objects -C $repo archive bd8eece8b0c066e9a0624cdf138f003465d9b165 system/activation.xsh system/installed_state.xsh system/kept_files.xsh system/saved_files.xsh system/first_boot.xsh installer/state_seed.xsh installer/phase.xsh installer/desktop_account.xsh installer/time_zone.xsh > $tarball
     archive.extract(tarball, stage, .Tar, links: .Refuse)
     (stage / "root").mkdir()
     (stage / "state").mkdir()
